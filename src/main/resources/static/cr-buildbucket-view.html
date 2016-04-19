@@ -1,0 +1,56 @@
+<dom-module id="cr-buildbucket-view">
+  <template>
+    <style>
+      :host {
+        display: block;
+        margin: 1em var(--default-hozizontal-margin, 1.25rem);
+      }
+      .builds {
+        display: flex;
+        flex-wrap: wrap;
+        margin-bottom: .5em;
+      }
+      .build {
+        background-color: #e0e0e0;
+        color: #000;
+        font-size: .9em;
+        margin: .25em .5em .25em 0;
+        overflow: hidden;
+        padding: .25em .75em;
+        text-decoration: none;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .build:hover {
+        text-decoration: underline;
+      }
+      .started {
+        background-color: #f7dc68;
+      }
+      .success {
+        background-color: #8fdf5f;
+      }
+      .failure {
+        background-color: #df5f5f;
+        color: #fff;
+      }
+      .infraFailure {
+        background-color: #e0b0ff;
+      }
+    </style>
+    <div class="loading" hidden$="[[!_loading]]">Loading builds...</div>
+    <section class="builds" hidden$="[[_loading]]">
+      <template is="dom-repeat" items="[[_buildResults]]" as="buildResult">
+        <a class$="[[_getBuildClass(buildResult)]]"
+           href$="[[buildResult.url]]"
+           target="_blank">[[_getBuilder(buildResult)]]</a>
+      </template>
+    </section>
+    <!-- TODO(andybons): Un-hide once auth is implemented. -->
+    <section class="actions" hidden>
+      <gr-button on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
+      <gr-button on-tap="_handleCQTryRunTap">CQ dry run</gr-button>
+    </section>
+  </template>
+  <script src="cr-buildbucket-view.js"></script>
+</dom-module>
