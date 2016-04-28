@@ -12,7 +12,7 @@ import com.google.gerrit.extensions.webui.JavaScriptPlugin;
 import com.google.gerrit.extensions.webui.WebUiPlugin;
 import com.google.inject.AbstractModule;
 
-public class Module extends AbstractModule {
+public class BuildBucketModule extends AbstractModule {
   @Override
   protected void configure() {
     install(new RestApiModule() {
