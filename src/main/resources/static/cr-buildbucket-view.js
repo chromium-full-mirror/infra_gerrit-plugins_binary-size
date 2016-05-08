@@ -1,6 +1,8 @@
 (function() {
   'use strict';
 
+  var BUILDER_TAG_PREFIX = 'builder:';
+
   var BuildStatus = {
     COMPLETED: 'COMPLETED',
     STARTED: 'STARTED',
@@ -40,7 +42,7 @@
 
     attached: function() {
       this._getBuildResults().then(function(builds) {
-        this._buildResults = builds;
+        this._buildResults = this._groupByBuilderTag(builds);
       }.bind(this));
 
       // TODO(andybons): Enable once auth is implemented.
@@ -51,6 +53,27 @@
       }.bind(this));
     },
 
+    _groupByBuilderTag: function(builds) {
+      var result = [];
+      var builderTagToBuilds = {};
+      for (var i = 0; i < builds.length; i++) {
+        var build = builds[i];
+        for (var j = 0; j < build.tags.length; j++) {
+          var tag = build.tags[j];
+          if (tag.indexOf(BUILDER_TAG_PREFIX) === 0) {
+            builderTagToBuilds[tag] =
+                (builderTagToBuilds[tag] || []).concat([build]);
+            break;
+          }
+        }
+      }
+      var keys = Object.keys(builderTagToBuilds).sort();
+      for (var i = 0; i < keys.length; i++) {
+        result.push(builderTagToBuilds[keys[i]]);
+      }
+      return result;
+    },
+
     _computeBuildTag: function(changeNum, patchNum) {
       // TODO(andybons): The hostname for buildbucket should be in a config.
       return 'buildset:patch/gerrit/chromium-review.googlesource.com/' +
@@ -58,17 +81,16 @@
     },
 
     _getBuilder: function(build) {
-      var prefix = 'builder:';
       for (var i = 0; i < build.tags.length; i++) {
-        if (build.tags[i].startsWith(prefix)) {
-          return build.tags[i].substr(prefix.length);
+        if (build.tags[i].startsWith(BUILDER_TAG_PREFIX)) {
+          return build.tags[i].substr(BUILDER_TAG_PREFIX.length);
         }
       }
       return 'NO BUILDER TAG';
     },
 
-    _getBuildClass: function(build) {
-      var classes = ['build'];
+    _getBuildRunClass: function(build) {
+      var classes = [];
       if (build.status === BuildStatus.STARTED) {
         classes.push('started');
       } else if (build.status === BuildStatus.COMPLETED) {

@@ -6,7 +6,7 @@ gerrit_plugin(
   resources = glob(['src/main/**/*']),
   manifest_entries = [
     'Gerrit-PluginName: buildbucket',
-    'Gerrit-Module: com.googlesource.chromium.plugins.buildbucket.Module',
+    'Gerrit-Module: com.googlesource.chromium.plugins.buildbucket.BuildBucketModule',
     'Implementation-Title: Buildbucket plugin',
   ],
 )
