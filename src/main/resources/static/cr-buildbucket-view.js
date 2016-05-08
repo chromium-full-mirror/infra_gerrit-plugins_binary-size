@@ -131,7 +131,11 @@
           response.body.then(function(text) { console.error(text); });
           return [];
         }
-        return response.json().then(function(obj) { return obj.builds; });
+        return response.json().then(function(obj) { return obj.builds || []; });
+      }.bind(this)).catch(function(err) {
+        this._loading = false;
+        console.error(err.message);
+        return [];
       }.bind(this));
     },
 
