@@ -10,29 +10,44 @@
     // Currently only supported in PolyGerrit.
     if (!window.Polymer) { return; }
 
-    self.on('showchange', function(change, revision) {
+    var element;
+    var loadElement = new Promise(function(resolve, reject) {
       Polymer.Base.importHref(self.url('/static/cr-buildbucket-view.html'),
-          handleElementLoad.bind(self, change, revision),
-          handleElementLoadError.bind(self));
+          resolve, reject);
     });
 
-    function handleElementLoad(change, revision, e) {
-      var el = document.createElement('cr-buildbucket-view');
-      el.pluginContext = this;
+    self.on('showchange', function(change, revision) {
+      loadElement.then(function() {
+        if (!element) {
+          element = createElement();
+        }
+        configureElement(element, change, revision);
+        appendElementToPage();
+        element.reload();
+      }).catch(function() {
+        console.error('Could not load buildbucket element');
+      });
+    });
+
+    function configureElement(el, change, revision) {
       el.projectName = change.project;
       el.changeNum = change._number;
       el.patchNum = revision._number;
-      el.baseURL = BASE_URL;
+    }
 
+    function createElement() {
+      var el = document.createElement('cr-buildbucket-view');
+      el.pluginContext = this;
+      el.baseURL = BASE_URL;
+      return el;
+    }
+
+    function appendElementToPage() {
       var appEl = Polymer.dom(document).querySelector('gr-app');
       var changeView = Polymer.dom(appEl.root).querySelector('gr-change-view');
       var messageList =
           Polymer.dom(changeView.root).querySelector('gr-messages-list');
-      Polymer.dom(messageList.parentNode).insertBefore(el, messageList);
-    }
-
-    function handleElementLoadError(e) {
-      console.error('Could not load buildbucket element');
+      Polymer.dom(messageList.parentNode).insertBefore(element, messageList);
     }
   });
 })();

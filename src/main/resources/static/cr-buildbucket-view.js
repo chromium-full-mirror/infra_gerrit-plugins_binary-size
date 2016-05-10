@@ -40,7 +40,7 @@
       },
     },
 
-    attached: function() {
+    reload: function() {
       this._getBuildResults().then(function(builds) {
         this._buildResults = this._groupByBuilderTag(builds);
       }.bind(this));
