@@ -5,10 +5,14 @@
         display: block;
         margin: 1em var(--default-hozizontal-margin, 1.25rem);
       }
+      gr-button {
+        font-size: .9em;
+        margin: .25em;
+        text-decoration: none;
+      }
       .builds {
         display: flex;
         flex-wrap: wrap;
-        margin-bottom: .5em;
       }
       .builder {
         border: 1px solid #ccc;
@@ -54,6 +58,25 @@
     <div class="loading" hidden$="[[!_loading]]">Loading builds...</div>
     <section class="builds" hidden$="[[_loading]]">
       <template is="dom-repeat" items="[[_buildResults]]" as="builder">
+        <div class="builder">
+          <template is="dom-repeat" items="[[builder]]" as="build">
+            <div class="build">
+              <a class$="buildRun [[_getBuildRunClass(build)]]"
+                 href$="[[build.url]]"
+                 target="_blank">[[_getBuilder(build)]]</a>
+            </div>
+          </template>
+        </div>
+      </template>
+    </section>
+    <gr-button link
+        hidden$="[[_computeExpBuildsButtonHidden(_loading, _expBuildResults)]]"
+        on-tap="_toggleExpBuilds">
+      [[_computeExpBuildsButtonText(_showExpBuilds)]]
+    </gr-button>
+    <section class="builds"
+        hidden$="[[_computeExpBuildsHidden(_loading, _showExpBuilds)]]">
+      <template is="dom-repeat" items="[[_expBuildResults]]" as="builder">
         <div class="builder">
           <template is="dom-repeat" items="[[builder]]" as="build">
             <div class="build">

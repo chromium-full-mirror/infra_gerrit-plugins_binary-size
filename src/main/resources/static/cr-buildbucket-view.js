@@ -30,6 +30,10 @@
 
       _buckets: Array,
       _buildResults: Array,
+      _expBuildResults: {
+        type: Array,
+        value: function() { return []; },
+      },
       _buildTag: {
         type: String,
         computed: '_computeBuildTag(changeNum, patchNum)',
@@ -38,11 +42,26 @@
         type: Boolean,
         value: false,
       },
+      _showExpBuilds: {
+        type: Boolean,
+        value: false,
+      },
     },
 
     reload: function() {
-      this._getBuildResults().then(function(builds) {
+      this._getBuildResults().then(function(allBuilds) {
+        var builds = [];
+        var experimentalBuilds = [];
+        allBuilds.forEach(function(b) {
+          var params = JSON.parse(b.parameters_json);
+          if (params.properties.category === 'cq_experimental') {
+            experimentalBuilds.push(b);
+          } else {
+            builds.push(b);
+          }
+        });
         this._buildResults = this._groupByBuilderTag(builds);
+        this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
       }.bind(this));
 
       // TODO(andybons): Enable once auth is implemented.
@@ -80,6 +99,23 @@
           changeNum + '/' + patchNum;
     },
 
+    _computeExpBuildsButtonText: function(showExpBuilds) {
+      return (showExpBuilds ? 'Hide' : 'Show') + ' experimental tryjobs';
+    },
+
+    _computeExpBuildsHidden: function(loading, showExpBuilds) {
+      return loading || !showExpBuilds;
+    },
+
+    _computeExpBuildsButtonHidden: function(loading, expBuildResults) {
+      return loading || !expBuildResults || expBuildResults.length === 0;
+    },
+
+    _toggleExpBuilds: function(e) {
+      e.preventDefault();
+      this._showExpBuilds = !this._showExpBuilds;
+    },
+
     _getBuilder: function(build) {
       for (var i = 0; i < build.tags.length; i++) {
         if (build.tags[i].startsWith(BUILDER_TAG_PREFIX)) {
@@ -114,6 +150,7 @@
       var buildFields = [
         'failure_reason',
         'id',
+        'parameters_json',
         'result',
         'status',
         'tags',
