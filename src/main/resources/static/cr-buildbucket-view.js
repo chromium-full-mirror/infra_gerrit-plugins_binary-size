@@ -1,10 +1,16 @@
+// Copyright 2016 The Chromium Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
 (function() {
   'use strict';
 
   var BUILDER_TAG_PREFIX = 'builder:';
+  var DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
+  var MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
   var BuildStatus = {
     COMPLETED: 'COMPLETED',
+    SCHEDULED: 'SCHEDULED',
     STARTED: 'STARTED',
   };
 
@@ -46,10 +52,40 @@
         type: Boolean,
         value: false,
       },
+      _needsUpdate: {
+        type: Boolean,
+        value: false,
+      },
+      _updateIntervalMs: {
+        type: Number,
+        value: DEFAULT_UPDATE_INTERVAL_MS,
+      },
+    },
+
+    attached: function() {
+      this.listen(document, 'visibilitychange', '_handleVisibilityChange');
+    },
+
+    detached: function() {
+      this.unlisten(document, 'visibilitychange', '_handleVisibilityChange');
     },
 
     reload: function() {
-      this._getBuildResults().then(function(allBuilds) {
+      this._loading = true;
+      this._refreshBuildResults().then(function() {
+        this._loading = false;
+      }.bind(this));
+
+      // TODO(andybons): Enable once auth is implemented.
+      return;
+      this._getBucketList(this.projectName,
+          this.pluginContext.getPluginName()).then(function(buckets) {
+        this._buckets = buckets;
+      }.bind(this));
+    },
+
+    _refreshBuildResults: function() {
+      return this._getBuildResults().then(function(allBuilds) {
         var builds = [];
         var experimentalBuilds = [];
         allBuilds.forEach(function(b) {
@@ -60,16 +96,31 @@
             builds.push(b);
           }
         });
+        this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
         this._buildResults = this._groupByBuilderTag(builds);
         this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
+      }.bind(this)).catch(function() {
+        this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
+            (1 + Math.random()) * this._updateIntervalMs * 2);
+      }.bind(this)).then(function() {
+        window.setTimeout(this._updateTimerFired.bind(this),
+            this._updateIntervalMs);
       }.bind(this));
+    },
 
-      // TODO(andybons): Enable once auth is implemented.
-      return;
-      this._getBucketList(this.projectName,
-          this.pluginContext.getPluginName()).then(function(buckets) {
-        this._buckets = buckets;
-      }.bind(this));
+    _handleVisibilityChange: function(e) {
+      if (!document.hidden && this._needsUpdate) {
+        this._refreshBuildResults();
+        this._needsUpdate = false;
+      }
+    },
+
+    _updateTimerFired: function() {
+      if (document.hidden) {
+        this._needsUpdate = true;
+        return;
+      }
+      this._refreshBuildResults();
     },
 
     _groupByBuilderTag: function(builds) {
@@ -146,7 +197,6 @@
     },
 
     _getBuildResults: function() {
-      this._loading = true;
       var buildFields = [
         'failure_reason',
         'id',
@@ -161,18 +211,15 @@
           '?max_builds=500' +
           '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
           '&tag=' + encodeURIComponent(this._buildTag);
+
       return fetch(buildURL).then(function(response) {
-        this._loading = false;
         if (!response.ok) {
           console.error(response.statusText);
-          response.body.then(function(text) { console.error(text); });
-          return [];
+          return response.body.then(function(text) {
+            return Promise.reject(text);
+          });
         }
         return response.json().then(function(obj) { return obj.builds || []; });
-      }.bind(this)).catch(function(err) {
-        this._loading = false;
-        console.error(err.message);
-        return [];
       }.bind(this));
     },
 
