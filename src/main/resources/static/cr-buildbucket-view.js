@@ -146,7 +146,7 @@
 
     _computeBuildTag: function(changeNum, patchNum) {
       // TODO(andybons): The hostname for buildbucket should be in a config.
-      return 'buildset:patch/gerrit/chromium-review.googlesource.com/' +
+      return 'buildset:patch/gerrit/' + window.location.hostname + '/' +
           changeNum + '/' + patchNum;
     },
 
