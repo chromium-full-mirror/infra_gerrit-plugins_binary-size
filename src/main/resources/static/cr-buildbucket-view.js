@@ -90,7 +90,8 @@
         var experimentalBuilds = [];
         allBuilds.forEach(function(b) {
           var params = JSON.parse(b.parameters_json);
-          if (params.properties.category === 'cq_experimental') {
+          if (params.properties &&
+              params.properties.category === 'cq_experimental') {
             experimentalBuilds.push(b);
           } else {
             builds.push(b);
