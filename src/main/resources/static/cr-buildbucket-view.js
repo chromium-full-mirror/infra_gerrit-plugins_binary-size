@@ -60,6 +60,7 @@
         type: Number,
         value: DEFAULT_UPDATE_INTERVAL_MS,
       },
+      _updateTimeoutID: Number,
     },
 
     attached: function() {
@@ -68,10 +69,12 @@
 
     detached: function() {
       this.unlisten(document, 'visibilitychange', '_handleVisibilityChange');
+      window.clearTimeout(this._updateTimeoutID);
     },
 
     reload: function() {
       this._loading = true;
+      window.clearTimeout(this._updateTimeoutID);
       this._refreshBuildResults().then(function() {
         this._loading = false;
       }.bind(this));
@@ -109,8 +112,9 @@
         this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
             (1 + Math.random()) * this._updateIntervalMs * 2);
       }.bind(this)).then(function() {
-        window.setTimeout(this._updateTimerFired.bind(this),
-            this._updateIntervalMs);
+        this._updateTimeoutID =
+            window.setTimeout(this._updateTimerFired.bind(this),
+                this._updateIntervalMs);
       }.bind(this));
     },
 
