@@ -89,7 +89,12 @@
         var builds = [];
         var experimentalBuilds = [];
         allBuilds.forEach(function(b) {
-          var params = JSON.parse(b.parameters_json);
+          var params = {};
+          try {
+            params = JSON.parse(b.parameters_json);
+          } catch (e) {
+            console.error(e);
+          }
           if (params.properties &&
               params.properties.category === 'cq_experimental') {
             experimentalBuilds.push(b);
