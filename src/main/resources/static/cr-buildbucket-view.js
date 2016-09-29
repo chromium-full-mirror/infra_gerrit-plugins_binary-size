@@ -36,6 +36,7 @@
 
       _buckets: Array,
       _buildResults: Array,
+      _email: String,
       _expBuildResults: {
         type: Array,
         value: function() { return []; },
@@ -48,6 +49,8 @@
         type: Boolean,
         value: false,
       },
+      _oauthToken: String,
+      _oauthClientID: String,
       _showExpBuilds: {
         type: Boolean,
         value: false,
@@ -79,10 +82,12 @@
         this._loading = false;
       }.bind(this));
 
-      // TODO(andybons): Enable once auth is implemented.
+      // TODO(andybons): Enable once pluginContext is set.
       return;
-      this._getBucketList(this.projectName,
-          this.pluginContext.getPluginName()).then(function(buckets) {
+      return this._getOAuthToken().then(function() {
+        return this._getBucketList(
+            this.projectName, this.pluginContext.getPluginName());
+      }.bind(this)).then(function(buckets) {
         this._buckets = buckets;
       }.bind(this));
     },
@@ -235,6 +240,65 @@
           });
         }
         return response.json().then(function(obj) { return obj.builds || []; });
+      }.bind(this));
+    },
+
+    _getOAuthToken: function() {
+      if (this._oauthToken) {
+        return Promise.resolve(true);
+      }
+
+      return this._configureOAuthLibrary().then(function() {
+        return gapi.auth.authorize({
+          client_id: this._oauthClientID,
+          immediate: true,
+          scope: 'email',
+          login_hint: this._email,
+        });
+      }.bind(this)).then(function(token) {
+        this._oauthToken = token['access_token'];
+      }.bind(this));
+    },
+
+    _configureOAuthLibrary: function() {
+      return new Promise(function(resolve, reject) {
+        // gapi.config is available in 'config_min', not 'config'.
+        gapi.load('config_min', resolve, reject);
+      }).then(function() {
+        return this._getOAuthConfig();
+      }.bind(this)).then(function(config) {
+        if (config.hasOwnProperty('auth_url')) {
+          gapi.config.update('oauth-flow/authUrl', config['auth_url']);
+        }
+        if (config.hasOwnProperty('proxy_url')) {
+          gapi.config.update('oauth-flow/proxyUrl', config['proxy_url']);
+        }
+        this._oauthClientID = config['client_id'];
+        this._email = config['email'];
+        return new Promise(function(resolve, reject) {
+          // Loading auth has a side-effect. The URLs should be set before
+          // loading it.
+          gapi.load('auth', function() {
+            gapi.auth.init(resolve);
+          }, reject);
+        });
+      }.bind(this));
+    },
+
+    _getOAuthConfig: function() {
+      var authConfigURL = '/accounts/self/oauthconfig';
+      var opts = {
+        headers: new Headers({'Accept': 'application/json'}),
+        credentials: 'same-origin',
+      };
+      return fetch(authConfigURL, opts).then(function(response) {
+        if (!response.ok) {
+          console.error(response.statusText);
+          return response.body.then(function(text) {
+            return Promise.reject(text);
+          });
+        }
+        return this._getResponseObject(response);
       }.bind(this));
     },
 
