@@ -82,8 +82,6 @@
         this._loading = false;
       }.bind(this));
 
-      // TODO(andybons): Enable once pluginContext is set.
-      return;
       return this._getOAuthToken().then(function() {
         return this._getBucketList(
             this.projectName, this.pluginContext.getPluginName());
@@ -235,9 +233,12 @@
       return fetch(buildURL).then(function(response) {
         if (!response.ok) {
           console.error(response.statusText);
-          return response.body.then(function(text) {
-            return Promise.reject(text);
-          });
+          if (response.body && response.body.then) {
+            return response.body.then(function(text) {
+              return Promise.reject(text);
+            });
+          }
+          return Promise.reject(response.statusText);
         }
         return response.json().then(function(obj) { return obj.builds || []; });
       }.bind(this));
@@ -294,9 +295,12 @@
       return fetch(authConfigURL, opts).then(function(response) {
         if (!response.ok) {
           console.error(response.statusText);
-          return response.body.then(function(text) {
-            return Promise.reject(text);
-          });
+          if (response.body && response.body.then) {
+            return response.body.then(function(text) {
+              return Promise.reject(text);
+            });
+          }
+          return Promise.reject(response.statusText);
         }
         return this._getResponseObject(response);
       }.bind(this));

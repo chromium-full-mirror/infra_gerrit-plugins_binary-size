@@ -37,7 +37,7 @@
 
     function createElement() {
       var el = document.createElement('cr-buildbucket-view');
-      el.pluginContext = this;
+      el.pluginContext = self;
       el.baseURL = BASE_URL;
       return el;
     }
