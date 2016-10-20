@@ -5,7 +5,6 @@
 package com.googlesource.chromium.plugins.buildbucket;
 
 import com.google.gerrit.extensions.annotations.PluginName;
-import com.google.gerrit.extensions.annotations.RequiresCapability;
 import com.google.gerrit.extensions.restapi.RestReadView;
 import com.google.gerrit.server.config.PluginConfigFactory;
 import com.google.gerrit.server.project.NoSuchProjectException;
@@ -27,7 +26,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-@RequiresCapability("list")
 @Singleton
 class ListBuckets implements RestReadView<ProjectResource> {
   private static final Logger LOG = LoggerFactory.getLogger(ListBuckets.class);
@@ -43,6 +41,12 @@ class ListBuckets implements RestReadView<ProjectResource> {
 
   @Override
   public Result apply(ProjectResource project) throws NoSuchProjectException {
+    Result result = new Result();
+
+    if (!project.getControl().getUser().isIdentifiedUser()) {
+      return result;
+    }
+
     LOG.info("Listing buckets for " + project.getName() + "...");
 
     String[] bucketList = config.getFromProjectConfigWithInheritance(project.getNameKey(),
@@ -84,7 +88,6 @@ class ListBuckets implements RestReadView<ProjectResource> {
           pluginConfig.getString(BUILDER_CATEGORY, subsection, "category"));
     }
 
-    Result result = new Result();
     result.buckets.addAll(nameToBucket.values());
     return result;
   }
