@@ -78,16 +78,17 @@
     reload: function() {
       this._loading = true;
       window.clearTimeout(this._updateTimeoutID);
-      this._refreshBuildResults().then(function() {
-        this._loading = false;
+      this._getOAuthToken().then(function() {
+        this._refreshBuildResults().then(function() {
+          this._loading = false;
+        }.bind(this));
       }.bind(this));
 
-      return this._getOAuthToken().then(function() {
-        return this._getBucketList(
-            this.projectName, this.pluginContext.getPluginName());
-      }.bind(this)).then(function(buckets) {
-        this._buckets = buckets;
-      }.bind(this));
+      return this._getBucketList(this.projectName,
+          this.pluginContext.getPluginName()).then(
+              function(buckets) {
+                this._buckets = buckets;
+              }.bind(this));
     },
 
     _refreshBuildResults: function() {
@@ -118,6 +119,41 @@
         this._updateTimeoutID =
             window.setTimeout(this._updateTimerFired.bind(this),
                 this._updateIntervalMs);
+      }.bind(this));
+    },
+
+    _getBuildResults: function() {
+      var buildFields = [
+        'failure_reason',
+        'id',
+        'parameters_json',
+        'result',
+        'status',
+        'tags',
+        'url',
+      ];
+      var buildURL = this.baseURL +
+          '/search' +
+          '?max_builds=500' +
+          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
+          '&tag=' + encodeURIComponent(this._buildTag);
+
+      var headers = new Headers();
+      if (this._oauthToken) {
+        headers.set('Authorization', 'Bearer ' + this._oauthToken);
+      }
+      var opts = {headers: headers};
+      return fetch(buildURL, opts).then(function(response) {
+        if (!response.ok) {
+          console.error(response.statusText);
+          if (response.body && response.body.then) {
+            return response.body.then(function(text) {
+              return Promise.reject(text);
+            });
+          }
+          return Promise.reject(response.statusText);
+        }
+        return response.json().then(function(obj) { return obj.builds || []; });
       }.bind(this));
     },
 
@@ -214,36 +250,6 @@
       return classes.join(' ');
     },
 
-    _getBuildResults: function() {
-      var buildFields = [
-        'failure_reason',
-        'id',
-        'parameters_json',
-        'result',
-        'status',
-        'tags',
-        'url',
-      ];
-      var buildURL = this.baseURL +
-          '/search' +
-          '?max_builds=500' +
-          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
-          '&tag=' + encodeURIComponent(this._buildTag);
-
-      return fetch(buildURL).then(function(response) {
-        if (!response.ok) {
-          console.error(response.statusText);
-          if (response.body && response.body.then) {
-            return response.body.then(function(text) {
-              return Promise.reject(text);
-            });
-          }
-          return Promise.reject(response.statusText);
-        }
-        return response.json().then(function(obj) { return obj.builds || []; });
-      }.bind(this));
-    },
-
     _getOAuthToken: function() {
       if (this._oauthToken) {
         return Promise.resolve(true);
@@ -258,6 +264,8 @@
         });
       }.bind(this)).then(function(token) {
         this._oauthToken = token['access_token'];
+      }.bind(this)).catch(function() {
+        this._oauthToken = null;
       }.bind(this));
     },
 
