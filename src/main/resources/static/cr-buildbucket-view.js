@@ -283,10 +283,10 @@
       }).then(function() {
         return this._getOAuthConfig();
       }.bind(this)).then(function(config) {
-        if (config.hasOwnProperty('auth_url') && !config['auth_url']) {
+        if (config.hasOwnProperty('auth_url') && config['auth_url']) {
           gapi.config.update('oauth-flow/authUrl', config['auth_url']);
         }
-        if (config.hasOwnProperty('proxy_url') && !config['proxy_url']) {
+        if (config.hasOwnProperty('proxy_url') && config['proxy_url']) {
           gapi.config.update('oauth-flow/proxyUrl', config['proxy_url']);
         }
         this._oauthClientID = config['client_id'];
