@@ -78,18 +78,11 @@
     reload: function() {
       this._loading = true;
       window.clearTimeout(this._updateTimeoutID);
-
-      if (window.location.search.indexOf('enableoauth') !== -1) {
-        this._getOAuthToken().then(function() {
-          this._refreshBuildResults().then(function() {
-            this._loading = false;
-          }.bind(this));
-        }.bind(this));
-      } else {
+      this._getOAuthToken().then(function() {
         this._refreshBuildResults().then(function() {
           this._loading = false;
         }.bind(this));
-      }
+      }.bind(this));
 
       return this._getBucketList(this.projectName,
           this.pluginContext.getPluginName()).then(
