@@ -32,7 +32,34 @@
     function configureElement(el, change, revision) {
       el.projectName = change.project;
       el.changeNum = change._number;
-      el.patchNum = revision._number;
+      el.validPatchNums = computeValidPatchNums(change, revision._number);
+    }
+
+    function computeValidPatchNums(change, patchNum) {
+      var validKinds = ['TRIVIAL_REBASE', 'NO_CHANGE', 'NO_CODE_CHANGE'];
+      var revisions = [];
+      for (var revision in change.revisions) {
+        if (!change.revisions.hasOwnProperty(revision)) { continue; }
+        revisions.push(change.revisions[revision]);
+      }
+      revisions.sort(function(a, b) {
+        // Reverse sort.
+        return a._number < b._number;
+      });
+      var patchNums = [];
+      for (var i = 0; i < revisions.length; i++) {
+        if (revisions[i]._number > patchNum) {
+          // Patches after the one we're displaying don't count.
+          continue;
+        }
+        patchNums.push(revisions[i]._number);
+        if (validKinds.indexOf(revisions[i].kind) === -1) {
+          // If this revision was a non-trivial change,
+          // don't consider patchsets prior to it.
+          break;
+        }
+      }
+      return patchNums;
     }
 
     function createElement() {

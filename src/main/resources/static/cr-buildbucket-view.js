@@ -32,7 +32,7 @@
       pluginContext: Object,
       projectName: String,
       changeNum: Number,
-      patchNum: Number,
+      validPatchNums: Array,
 
       _buckets: Array,
       _buildResults: Array,
@@ -41,9 +41,9 @@
         type: Array,
         value: function() { return []; },
       },
-      _buildTag: {
-        type: String,
-        computed: '_computeBuildTag(changeNum, patchNum)',
+      _buildTags: {
+        type: Array,
+        computed: '_computeBuildTags(changeNum, validPatchNums)',
       },
       _loading: {
         type: Boolean,
@@ -132,29 +132,41 @@
         'tags',
         'url',
       ];
-      var buildURL = this.baseURL +
+      var buildURLPart = this.baseURL +
           '/search' +
           '?max_builds=500' +
           '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
-          '&tag=' + encodeURIComponent(this._buildTag);
+          '&tag=';
 
       var headers = new Headers();
       if (this._oauthToken) {
         headers.set('Authorization', 'Bearer ' + this._oauthToken);
       }
       var opts = {headers: headers};
-      return fetch(buildURL, opts).then(function(response) {
-        if (!response.ok) {
-          console.error(response.statusText);
-          if (response.body && response.body.then) {
-            return response.body.then(function(text) {
-              return Promise.reject(text);
-            });
+      var promises = [];
+      for (var i = 0; i < this._buildTags.length; i++) {
+        promises.push(fetch(
+          buildURLPart + encodeURIComponent(this._buildTags[i]), opts
+        ).then(function(response) {
+          if (!response.ok) {
+            console.error(response.statusText);
+            if (response.body && response.body.then) {
+              return response.body.then(function(text) {
+                return Promise.reject(text);
+              });
+            }
+            return Promise.reject(response.statusText);
           }
-          return Promise.reject(response.statusText);
+          return response.json();
+        }));
+      }
+      return Promise.all(promises).then(function(responses) {
+        var builds = [];
+        for (var i = 0; i < responses.length; i++) {
+          builds = builds.concat(responses[i].builds || []);
         }
-        return response.json().then(function(obj) { return obj.builds || []; });
-      }.bind(this));
+        return builds;
+      });
     },
 
     _handleVisibilityChange: function(e) {
@@ -198,10 +210,12 @@
       return result;
     },
 
-    _computeBuildTag: function(changeNum, patchNum) {
+    _computeBuildTags: function(changeNum, validPatchNums) {
       // TODO(andybons): The hostname for buildbucket should be in a config.
-      return 'buildset:patch/gerrit/' + window.location.hostname + '/' +
-          changeNum + '/' + patchNum;
+      return validPatchNums.map(function(patchNum) {
+        return 'buildset:patch/gerrit/' + window.location.hostname + '/' +
+            changeNum + '/' + patchNum;
+      });
     },
 
     _computeExpBuildsButtonText: function(showExpBuilds) {
