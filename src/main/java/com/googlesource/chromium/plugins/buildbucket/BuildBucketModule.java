@@ -10,18 +10,12 @@ import com.google.gerrit.extensions.registration.DynamicSet;
 import com.google.gerrit.extensions.restapi.RestApiModule;
 import com.google.gerrit.extensions.webui.JavaScriptPlugin;
 import com.google.gerrit.extensions.webui.WebUiPlugin;
-import com.google.inject.AbstractModule;
 
-public class BuildBucketModule extends AbstractModule {
+public class BuildBucketModule extends RestApiModule {
   @Override
   protected void configure() {
-    install(new RestApiModule() {
-      @Override
-      protected void configure() {
-        get(PROJECT_KIND, "list").to(ListBuckets.class);
-      }
-    });
-
     DynamicSet.bind(binder(), WebUiPlugin.class).toInstance(new JavaScriptPlugin("buildbucket.js"));
+
+    get(PROJECT_KIND, "list").to(ListBuckets.class);
   }
 }
