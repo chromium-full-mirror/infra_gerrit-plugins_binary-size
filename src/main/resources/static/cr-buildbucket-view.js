@@ -49,6 +49,7 @@
         type: Boolean,
         value: false,
       },
+      _lastUpdate: String,
       _oauthToken: String,
       _oauthClientID: String,
       _showExpBuilds: {
@@ -110,6 +111,7 @@
           }
         });
         this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+        this._lastUpdate = new Date().toLocaleTimeString();
         this._buildResults = this._groupByBuilderTag(builds);
         this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
       }.bind(this)).catch(function() {
@@ -218,16 +220,16 @@
       });
     },
 
+    _computeTitleText: function(buildResults) {
+      return (buildResults.length === 0 ? 'No ' : '') + 'Tryjobs';
+    },
+
+    _computeExpBuildsButtonHidden: function(expBuildResults) {
+      return !expBuildResults || expBuildResults.length === 0;
+    },
+
     _computeExpBuildsButtonText: function(showExpBuilds) {
       return (showExpBuilds ? 'Hide' : 'Show') + ' experimental tryjobs';
-    },
-
-    _computeExpBuildsHidden: function(loading, showExpBuilds) {
-      return loading || !showExpBuilds;
-    },
-
-    _computeExpBuildsButtonHidden: function(loading, expBuildResults) {
-      return loading || !expBuildResults || expBuildResults.length === 0;
     },
 
     _toggleExpBuilds: function(e) {

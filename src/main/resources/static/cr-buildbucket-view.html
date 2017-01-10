@@ -7,13 +7,19 @@ found in the LICENSE file.
   <template>
     <style>
       :host {
+        border: 1px solid #ddd;
         display: block;
         margin: 1em var(--default-hozizontal-margin, 1rem);
       }
-      gr-button {
-        font-size: .9em;
-        margin: .25em;
-        text-decoration: none;
+      .header {
+        background-color: #f6f6f6;
+        border-bottom: 1px solid #ebebeb;
+        display: flex;
+        justify-content: space-between;
+        padding: .5em var(--default-hozizontal-margin, .5rem);
+      }
+      .header .timestamp {
+        color: #777;
       }
       .builds {
         display: flex;
@@ -22,7 +28,7 @@ found in the LICENSE file.
       .builder {
         border: 1px solid #ccc;
         display: flex;
-        margin: .25em;
+        margin: .5em var(--default-hozizontal-margin, .5rem);
       }
       .build {
         background-color: #e0e0e0;
@@ -61,43 +67,53 @@ found in the LICENSE file.
         background-color: #e0b0ff;
       }
     </style>
-    <section class="builds" hidden$="[[_loading]]">
-      <template is="dom-repeat" items="[[_buildResults]]" as="builder">
-        <div class="builder">
-          <template is="dom-repeat" items="[[builder]]" as="build">
-            <div class="build">
-              <a class$="buildRun [[_getBuildRunClass(build)]]"
-                 href$="[[build.url]]"
-                 target="_blank">[[_getBuilder(build)]]</a>
-            </div>
-          </template>
+    <div hidden$="[[_loading]]">
+      <div class="header">
+        <div class="title">
+          <span>[[_computeTitleText(_buildResults)]]</span>
+          <span hidden$="[[_computeExpBuildsButtonHidden(_expBuildResults)]]">
+            /
+            <gr-button link on-tap="_toggleExpBuilds">
+              [[_computeExpBuildsButtonText(_showExpBuilds)]]
+            </gr-button>
+          </span>
+          <!-- TODO(andybons): Un-hide once auth is implemented. -->
+          <span class="actions" hidden>
+            /
+            <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
+            /
+            <gr-button link on-tap="_handleCQTryRunTap">CQ dry run</gr-button>
+          </span>
         </div>
-      </template>
-    </section>
-    <gr-button link
-        hidden$="[[_computeExpBuildsButtonHidden(_loading, _expBuildResults)]]"
-        on-tap="_toggleExpBuilds">
-      [[_computeExpBuildsButtonText(_showExpBuilds)]]
-    </gr-button>
-    <section class="builds"
-        hidden$="[[_computeExpBuildsHidden(_loading, _showExpBuilds)]]">
-      <template is="dom-repeat" items="[[_expBuildResults]]" as="builder">
-        <div class="builder">
-          <template is="dom-repeat" items="[[builder]]" as="build">
-            <div class="build">
-              <a class$="buildRun [[_getBuildRunClass(build)]]"
-                 href$="[[build.url]]"
-                 target="_blank">[[_getBuilder(build)]]</a>
-            </div>
-          </template>
-        </div>
-      </template>
-    </section>
-    <!-- TODO(andybons): Un-hide once auth is implemented. -->
-    <section class="actions" hidden>
-      <gr-button on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
-      <gr-button on-tap="_handleCQTryRunTap">CQ dry run</gr-button>
-    </section>
+        <div class="timestamp">Last updated at [[_lastUpdate]]</div>
+      </div>
+      <section class="builds">
+        <template is="dom-repeat" items="[[_buildResults]]" as="builder">
+          <div class="builder">
+            <template is="dom-repeat" items="[[builder]]" as="build">
+              <div class="build">
+                <a class$="buildRun [[_getBuildRunClass(build)]]"
+                   href$="[[build.url]]"
+                   target="_blank">[[_getBuilder(build)]]</a>
+              </div>
+            </template>
+          </div>
+        </template>
+      </section>
+      <section class="builds" hidden$="[[!_showExpBuilds]]">
+        <template is="dom-repeat" items="[[_expBuildResults]]" as="builder">
+          <div class="builder">
+            <template is="dom-repeat" items="[[builder]]" as="build">
+              <div class="build">
+                <a class$="buildRun [[_getBuildRunClass(build)]]"
+                   href$="[[build.url]]"
+                   target="_blank">[[_getBuilder(build)]]</a>
+              </div>
+            </template>
+          </div>
+        </template>
+      </section>
+    </div>
   </template>
   <script src="https://apis.google.com/js/platform.js"></script>
   <script src="cr-buildbucket-view.js"></script>
