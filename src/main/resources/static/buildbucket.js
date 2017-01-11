@@ -44,7 +44,7 @@
       }
       revisions.sort(function(a, b) {
         // Reverse sort.
-        return a._number < b._number;
+        return b._number - a._number;
       });
       var patchNums = [];
       for (var i = 0; i < revisions.length; i++) {
