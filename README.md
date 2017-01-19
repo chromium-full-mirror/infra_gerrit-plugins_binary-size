@@ -19,3 +19,20 @@ ln -s /path/to/buildbucket-plugin/src/main/resources/static polygerrit-ui/app/pl
 
 You will also need to edit `_computeBuildTags` to use the constant hostname
 `chromium-review.googlesource.com` instead of `window.location.hostname`.
+
+## Testing
+
+```
+# Install dependencies.
+npm install -g bower
+npm install -g web-component-tester
+cd test/
+bower install
+
+# Run the tests from the directory root.
+cd ../
+wct
+```
+
+Note: Testing is disabled for Safari due to
+[this issue](https://github.com/Polymer/web-component-tester/issues/411).

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--
+Copyright 2017 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+<title>cr-buildbucket-view</title>
+
+<script src="./bower_components/webcomponentsjs/webcomponents-lite.min.js"></script>
+<script src="./bower_components/web-component-tester/browser.js"></script>
+
+<link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
+<link rel="import" href="../src/main/resources/static/cr-buildbucket-view.html">
+
+<test-fixture id="basic">
+  <template>
+    <cr-buildbucket-view></cr-buildbucket-view>
+  </template>
+</test-fixture>
+
+<script>
+  suite('cr-buildbucket-view basic tests', function() {
+    var element;
+
+    setup(function() {
+      element = fixture('basic');
+    });
+
+    test('foo', function() {
+      assert(true);
+    });
+  });
+</script>
