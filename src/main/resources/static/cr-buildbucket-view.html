@@ -72,16 +72,16 @@ found in the LICENSE file.
         <div class="title">
           <span>[[_computeTitleText(_buildResults)]]</span>
           <span hidden$="[[_computeExpBuildsButtonHidden(_expBuildResults)]]">
-            /
+            <span tabindex="-1">/</span>
             <gr-button link on-tap="_toggleExpBuilds">
               [[_computeExpBuildsButtonText(_showExpBuilds)]]
             </gr-button>
           </span>
           <!-- TODO(andybons): Un-hide once auth is implemented. -->
           <span class="actions" hidden>
-            /
+            <span tabindex="-1">/</span>
             <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
-            /
+            <span tabindex="-1">/</span>
             <gr-button link on-tap="_handleCQTryRunTap">CQ dry run</gr-button>
           </span>
         </div>
