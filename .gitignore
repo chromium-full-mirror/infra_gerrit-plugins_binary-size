@@ -1,11 +1,11 @@
 bower_components
 /target
-/.buckversion
 /.classpath
 /.settings
 /.project
-/.buckd
-/buck-cache
-/buck-out
-/bucklets
+/bazel-bin
+/bazel-genfiles
+/bazel-gerrit
+/bazel-out
+/bazel-testlogs
 .DS_Store
