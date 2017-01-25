@@ -7,10 +7,123 @@ found in the LICENSE file.
 <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
 <title>buildbucket.js</title>
 <script src="./bower_components/web-component-tester/browser.js"></script>
+<script src="../src/main/resources/static/buildbucket.js"></script>
 <script>
   suite('buildbucket.js tests', function() {
-    test('passes', function() {
-      assert.isTrue(true);
+    let plugin;
+    let sandbox;
+    let contextStub;
+
+    setup(function() {
+      window.Polymer = {
+        Base: {
+          importHref: () => { throw Error('not stubbed'); }
+        }
+      };
+      sandbox = sinon.sandbox.create();
+      contextStub = {
+        on: () => { throw Error('not stubbed'); },
+        url: () => { throw Error('not stubbed'); },
+      };
+      plugin = new __BuildBucketPlugin(contextStub);
+      assert.ok(plugin);
+    });
+
+    teardown(function() {
+      sandbox.restore();
+    });
+
+    test('add event listeners', function(done) {
+      sandbox.stub(contextStub, 'on', function(eventName) {
+        assert.equal(eventName, 'showchange');
+        done();
+      });
+      plugin.addEventListeners();
+    });
+
+    test('load element', function(done) {
+      sandbox.stub(contextStub, 'url', function(path) {
+        return 'https://www.fakedoors.com' + path;
+      });
+      sandbox.stub(Polymer.Base, 'importHref', function(url, resolve, reject) {
+        assert.equal(url,
+            'https://www.fakedoors.com/static/cr-buildbucket-view.html');
+        done();
+      });
+      plugin.loadElement();
+    });
+
+    test('handleShowChange', function(done) {
+      sandbox.stub(plugin, 'loadElement', () => Promise.resolve());
+      let change = {rev: 'rev1'};
+      let revision = {_number: 1};
+      let elementStub = {reload: () => { throw Error('not stubbed'); }};
+      let createElementStub = sandbox.stub(plugin, 'createElement',
+          () => elementStub);
+      let configureElementStub = sandbox.stub(plugin, 'configureElement');
+      let appendElementToPageStub = sandbox.stub(plugin, 'appendElementToPage');
+
+      let reloadStub = sandbox.stub(elementStub, 'reload', () => {
+        assert.isTrue(createElementStub.calledOnce);
+        assert.isTrue(configureElementStub.calledOnce);
+        assert.isTrue(configureElementStub.calledWith(change, revision));
+        assert.isTrue(appendElementToPageStub.calledOnce);
+        assert.isTrue(reloadStub.calledOnce);
+        done();
+      });
+
+      plugin.handleShowChange(change, revision);
+    });
+
+    test('create element', function() {
+      let el = {};
+      let createElementStub = sandbox.stub(document, 'createElement', () => el);
+      plugin.createElement();
+      assert.deepEqual(el.pluginContext, contextStub);
+      assert.equal(el.baseURL,
+          'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1');
+    });
+
+    test('configure element', function() {
+      let pluginStub = sandbox.stub();
+      pluginStub._element = {}
+      pluginStub.computeValidPatchNums = () => { throw Error('not stubbed'); };
+      let computeValidPatchNumsStub = sandbox.stub(pluginStub,
+          'computeValidPatchNums', () => [1, 2, 3]);
+      let change = {
+        _number: 137,
+        project: 'ionic defibrillator',
+      };
+      let revision = {_number: 42};
+      plugin.configureElement.call(pluginStub, change, revision);
+      assert.equal(pluginStub._element.projectName, change.project);
+      assert.equal(pluginStub._element.changeNum, change._number);
+      assert.deepEqual(pluginStub._element.validPatchNums, [1, 2, 3]);
+    });
+
+    test('valid patch numbers', function() {
+      let change = {
+        revisions: {
+          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
+          rev2: {_number: 2, kind: 'TRIVIAL_REBASE'},
+          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
+        },
+      };
+      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [3, 2, 1]);
+      assert.deepEqual(plugin.computeValidPatchNums(change, 2), [2, 1]);
+
+      change.status = 'MERGED';
+      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [2, 1]);
+
+      change = {
+        revisions: {
+          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
+          rev2: {_number: 2, kind: 'REBASE'},
+          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
+        },
+      };
+
+      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [3, 2]);
     });
   });
 </script>
