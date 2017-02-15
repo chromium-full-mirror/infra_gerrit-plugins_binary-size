@@ -16,6 +16,7 @@ public class BuildBucketModule extends RestApiModule {
   protected void configure() {
     DynamicSet.bind(binder(), WebUiPlugin.class).toInstance(new JavaScriptPlugin("buildbucket.js"));
 
+    get(PROJECT_KIND, "config").to(GetConfig.class);
     get(PROJECT_KIND, "list").to(ListBuckets.class);
   }
 }

@@ -1,0 +1,99 @@
+<!--
+Copyright 2017 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<dom-module id="cr-tryjob-picker">
+  <template>
+    <style>
+      :host {
+        display: block;
+        min-width: 35em;
+      }
+      header,
+      main,
+      footer {
+        padding: 1em;
+      }
+      header {
+        align-items: center;
+        border-bottom: 1px solid #ddd;
+        display: flex;
+        justify-content: space-between;
+      }
+      main {
+        padding-bottom: 0;
+      }
+      .filter {
+        display: block;
+        font: inherit;
+        margin-bottom: .5em;
+        padding: .25em;
+        width: 100%;
+      }
+      .list {
+        max-height: 50vh;
+        overflow-y: scroll;
+      }
+      .bucket {
+        margin-bottom: .5em;
+      }
+      main h3 {
+        color: #666;
+      }
+      main label {
+        cursor: pointer;
+        display: block;
+      }
+      footer {
+        border-top: 1px solid #ddd;
+        display: flex;
+        justify-content: space-between;
+      }
+    </style>
+    <header>
+      <h3>Choose try jobs</h3>
+    </header>
+    <main>
+      <input is="iron-input"
+          class="filter"
+          type="text"
+          placeholder="Filter"
+          bind-value="{{_filter}}">
+      <div class="list">
+        <template is="dom-repeat"
+            items="[[buckets]]"
+            as="bucket"
+            filter="[[_computeBucketFilterFn(_filter)]]">
+          <div class="bucket">
+            <h3>[[bucket.name]]</h3>
+            <template is="dom-repeat"
+                items="[[bucket.builders]]"
+                as="builder"
+                filter="[[_computeBuilderFilterFn(_filter)]]">
+              <label>
+                <input type="checkbox"
+                    value$="[[builder.name]]"
+                    data-bucket$="[[bucket.name]]"
+                    checked$="[[_computeChecked(bucket.name, builder.name)]]"
+                    disabled$="[[disabled]]"
+                    on-change="_handleCheckboxChange">
+                [[builder.name]]
+              </label>
+            </template>
+          </div>
+        </template>
+      </div>
+    </main>
+    <footer>
+      <gr-button
+          primary
+          disabled$="[[_computeAddButtonDisabled(_selectedBuilds.*, disabled)]]"
+          on-tap="_handleAddTap">Add</gr-button>
+      <gr-button
+          disabled$="[[disabled]]"
+          on-tap="_handleCancelTap">Cancel</gr-button>
+    </footer>
+  </template>
+  <script src="cr-tryjob-picker.js"></script>
+</dom-module>

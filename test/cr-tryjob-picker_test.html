@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!--
+Copyright 2017 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+<title>cr-tryjob-picker</title>
+
+<script src="./bower_components/webcomponentsjs/webcomponents-lite.min.js"></script>
+<script src="./bower_components/web-component-tester/browser.js"></script>
+
+<link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
+<link rel="import" href="../src/main/resources/static/cr-tryjob-picker.html">
+
+<test-fixture id="basic">
+  <template>
+    <cr-tryjob-picker></cr-tryjob-picker>
+  </template>
+</test-fixture>
+
+<script>
+  suite('cr-tryjob-picker basic tests', function() {
+    let element;
+    let sandbox;
+
+    setup(function() {
+      element = fixture('basic');
+      sandbox = sandbox = sinon.sandbox.create();
+    });
+
+    teardown(function() {
+      sandbox.restore();
+    });
+
+    test('filter functions', function() {
+      let fn = element._computeBucketFilterFn('');
+      assert.isTrue(fn());
+      fn = element._computeBuilderFilterFn('');
+      assert.isTrue(fn());
+
+      fn = element._computeBucketFilterFn('geRP');
+      assert.isTrue(fn({builders: [{name: 'blerp'}, {name: 'GERP'}]}));
+      assert.isTrue(fn({builders: [{name: 'gerp'}]}));
+      assert.isFalse(fn({builders: [{name: 'blerp'}]}));
+
+      fn = element._computeBuilderFilterFn('GErp');
+      assert.isTrue(fn({name: 'GERP'}));
+      assert.isTrue(fn({name: 'gerp'}));
+      assert.isFalse(fn({name: 'blerp'}));
+    });
+
+    test('buildset tag', function() {
+      element.change = {_number: 42};
+      element.revision = {_number: 3};
+      element.pluginConfig = {gerrit_host: 'chromium-review.googlesource.com'};
+      let host = window.location.hostname;
+      assert.equal(element._buildSetTag,
+          'buildset:patch/gerrit/chromium-review.googlesource.com/42/3');
+    });
+
+    test('selected builds', function() {
+      let el = document.createElement('input');
+      el.type = 'checkbox';
+      el.setAttribute('data-bucket', 'my-bucket');
+      el.value = 'my builder';
+      el.checked = true;
+      assert.equal(Object.keys(element._selectedBuilds).length, 1);
+      assert.isNotNull(element._selectedBuilds.__lastUpdated);
+      element._handleCheckboxChange({target: el});
+      assert.deepEqual(element._selectedBuilds['my-bucket:my builder'],
+          {bucket: 'my-bucket', builder: 'my builder'});
+      assert.equal(Object.keys(element._selectedBuilds).length, 2);
+      assert.isTrue(element._computeChecked('my-bucket', 'my builder'));
+      el.checked = false;
+      element._handleCheckboxChange({target: el});
+      assert.equal(Object.keys(element._selectedBuilds).length, 1);
+      assert.isNotNull(element._selectedBuilds.__lastUpdated);
+      assert.isFalse(element._computeChecked('my-bucket', 'my builder'));
+    });
+
+    test('disabled add button when no builds selected', function(done) {
+      element.buckets = [{name: 'bucket', builders: [{name: 'builder'}]}];
+      flushAsynchronousOperations();
+      let addButton = element.$$('gr-button[primary]');
+      assert.isTrue(addButton.hasAttribute('disabled'));
+      let checkbox = element.$$('input[type="checkbox"]');
+      assert.ok(checkbox);
+      element.addEventListener('change', function() {
+        assert.isFalse(addButton.hasAttribute('disabled'));
+        done();
+      });
+
+      checkbox.checked = true;
+      element.fire('change', {}, {node: checkbox});
+    });
+
+    test('parameters', function() {
+      element.pluginConfig = {
+        git_host: 'chromium.googlesource.com',
+        gerrit_host: 'chromium-review.googlesource.com',
+      };
+      element.change = {
+        _number: 42,
+        owner: {email: 'andybons@chromium.org'},
+        branch: 'master',
+        project: 'buildbucket',
+      };
+      element.revision = {
+        _number: 3,
+        commit: {commit: 'deadbeef'},
+        fetch: {ref: 'refs/changes/76/42/3'},
+      };
+      let params = element._getParameters('my.bucket', 'my builder');
+      let expected = {
+        builder_name: 'my builder',
+        changes: [{
+          author: {email: 'andybons@chromium.org'},
+          revision: 'deadbeef',
+          branch: 'master',
+          project: 'buildbucket',
+          repo_url: 'https://chromium.googlesource.com/buildbucket',
+          url: 'https://chromium-review.googlesource.com/c/42/3',
+        }],
+        properties: {
+          patch_gerrit_url: 'https://chromium-review.googlesource.com',
+          patch_git_url: 'https://chromium.googlesource.com/buildbucket',
+          patch_issue: 42,
+          patch_project: 'buildbucket',
+          patch_ref: 'refs/changes/76/42/3',
+          patch_set: 3,
+          patch_storage: 'gerrit',
+        },
+      };
+      assert.deepEqual(params, expected);
+
+      params = element._getParameters('master.BUCKet', 'my builder');
+      expected.properties.master = 'master:master.bucket';
+      assert.deepEqual(params, expected);
+    });
+
+    test('payload', function() {
+      element.pluginConfig = {
+        git_host: 'chromium.googlesource.com',
+        gerrit_host: 'chromium-review.googlesource.com',
+      };
+      element.change = {_number: 42};
+      element.revision = {_number: 3};
+
+      sandbox.stub(element, '_getParameters', () => { return {}; });
+
+      let selectedBuilds = {
+        'my.bucket:my builder': {
+          bucket: 'my.bucket',
+          builder: 'my builder',
+        },
+        'your.bucket:your builder': {
+          bucket: 'your.bucket',
+          builder: 'your builder',
+        },
+      };
+      let payload = element._getTriggerPayload(selectedBuilds, 'opid');
+      let expected = {
+        builds: [
+          {
+            bucket: 'my.bucket',
+            client_operation_id: 'opid:my.bucket:my builder',
+            parameters_json: '{}',
+            tags: [
+              'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
+              'user_agent:gerrit',
+              'builder:my builder'
+            ]
+          },
+          {
+            bucket: 'your.bucket',
+            client_operation_id: 'opid:your.bucket:your builder',
+            parameters_json: '{}',
+            tags: [
+              'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
+              'user_agent:gerrit',
+              'builder:your builder'
+            ]
+          }
+        ]
+      };
+      assert.deepEqual(payload, expected);
+    });
+
+    test('send payload with ok response', function(done) {
+      let alertStub = sandbox.stub(window, 'alert');
+      let okResp = {
+        ok: true,
+        json: () => Promise.resolve({results: [{}, {}]}),
+      };
+      element._selectedBuilds = {foo: 'bar'};
+      element._clientOperationId = 'opid';
+      element.addEventListener('close', (e) => {
+        assert.deepEqual(element._selectedBuilds, {__lastUpdated: 0});
+        assert.isNull(element._clientOperationId);
+        done();
+      });
+      element._handleTriggerResponse(okResp);
+    });
+
+    test('send payload with non 200 response', function(done) {
+      let alertStub = sandbox.stub(window, 'alert');
+      let resp = {
+        ok: false,
+        json: () => Promise.resolve({error: {message: 'blerp'}}),
+      };
+      element._selectedBuilds = {foo: 'bar'};
+      element._clientOperationId = 'opid';
+      resp.json().then(() => {
+        assert.deepEqual(element._selectedBuilds, {foo: 'bar'});
+        assert.equal(element._clientOperationId, 'opid');
+        done();
+      });
+      element._handleTriggerResponse(resp);
+    });
+
+    test('handle an error in one of the response builds', function(done) {
+      let alertStub = sandbox.stub(window, 'alert');
+      let resp = {
+        ok: true,
+        json: () => Promise.resolve({
+          results: [
+            {},
+            {error: {message: 'build couldn’t be scheduled'}},
+            {},
+          ],
+        }),
+      };
+      element._selectedBuilds = {foo: 'bar'};
+      element._clientOperationId = 'opid';
+      resp.json().then(() => {
+        assert.deepEqual(element._selectedBuilds, {foo: 'bar'});
+        assert.equal(element._clientOperationId, 'opid');
+        done();
+      });
+      element._handleTriggerResponse(resp);
+    });
+  });
+</script>

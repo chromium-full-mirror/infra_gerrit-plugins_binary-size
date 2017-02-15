@@ -80,50 +80,21 @@ found in the LICENSE file.
       let createElementStub = sandbox.stub(document, 'createElement', () => el);
       plugin.createElement();
       assert.deepEqual(el.pluginContext, contextStub);
-      assert.equal(el.baseURL,
+      assert.equal(el.baseUrl,
           'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1');
     });
 
     test('configure element', function() {
       let pluginStub = sandbox.stub();
-      pluginStub._element = {}
-      pluginStub.computeValidPatchNums = () => { throw Error('not stubbed'); };
-      let computeValidPatchNumsStub = sandbox.stub(pluginStub,
-          'computeValidPatchNums', () => [1, 2, 3]);
+      pluginStub._element = {};
       let change = {
         _number: 137,
         project: 'ionic defibrillator',
       };
       let revision = {_number: 42};
       plugin.configureElement.call(pluginStub, change, revision);
-      assert.equal(pluginStub._element.projectName, change.project);
-      assert.equal(pluginStub._element.changeNum, change._number);
-      assert.deepEqual(pluginStub._element.validPatchNums, [1, 2, 3]);
-    });
-
-    test('valid patch numbers', function() {
-      let change = {
-        revisions: {
-          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
-          rev2: {_number: 2, kind: 'TRIVIAL_REBASE'},
-          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
-        },
-      };
-      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [3, 2, 1]);
-      assert.deepEqual(plugin.computeValidPatchNums(change, 2), [2, 1]);
-
-      change.status = 'MERGED';
-      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [2, 1]);
-
-      change = {
-        revisions: {
-          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
-          rev2: {_number: 2, kind: 'REBASE'},
-          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
-        },
-      };
-
-      assert.deepEqual(plugin.computeValidPatchNums(change, 3), [3, 2]);
+      assert.deepEqual(pluginStub._element.revision, revision);
+      assert.deepEqual(pluginStub._element.change, change);
     });
   });
 </script>

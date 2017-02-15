@@ -3,6 +3,8 @@ Copyright 2016 The Chromium Authors. All rights reserved.
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
+<link rel="import" href="./cr-tryjob-picker.html">
+
 <dom-module id="cr-buildbucket-view">
   <template>
     <style>
@@ -77,12 +79,9 @@ found in the LICENSE file.
               [[_computeExpBuildsButtonText(_showExpBuilds)]]
             </gr-button>
           </span>
-          <!-- TODO(andybons): Un-hide once auth is implemented. -->
-          <span class="actions" hidden>
+          <span hidden$="[[_computeChooseTryJobsHidden(_buckets, _oauthToken)]]">
             <span tabindex="-1">/</span>
             <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
-            <span tabindex="-1">/</span>
-            <gr-button link on-tap="_handleCQTryRunTap">CQ dry run</gr-button>
           </span>
         </div>
         <div class="timestamp">Last updated at [[_lastUpdate]]</div>
@@ -114,6 +113,16 @@ found in the LICENSE file.
         </template>
       </section>
     </div>
+    <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>
+      <cr-tryjob-picker
+          base-url="[[baseUrl]]"
+          buckets="[[_buckets]]"
+          change="[[change]]"
+          revision="[[revision]]"
+          oauth-token="[[_oauthToken]]"
+          plugin-config="[[_pluginConfig]]"
+          on-close="_handleChooseTryJobsClose"></cr-tryjob-picker>
+    </gr-overlay>
   </template>
   <script src="https://apis.google.com/js/platform.js"></script>
   <script src="cr-buildbucket-view.js"></script>

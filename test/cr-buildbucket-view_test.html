@@ -27,8 +27,29 @@ found in the LICENSE file.
       element = fixture('basic');
     });
 
-    test('foo', function() {
-      assert(true);
+    test('valid patch numbers', function() {
+      let change = {
+        revisions: {
+          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
+          rev2: {_number: 2, kind: 'TRIVIAL_REBASE'},
+          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
+        },
+      };
+      assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2, 1]);
+      assert.deepEqual(element._computeValidPatchNums(change, 2), [2, 1]);
+
+      change.status = 'MERGED';
+      assert.deepEqual(element._computeValidPatchNums(change, 3), [2, 1]);
+
+      change = {
+        revisions: {
+          rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},
+          rev2: {_number: 2, kind: 'REBASE'},
+          rev3: {_number: 3, kind: 'TRIVIAL_REBASE'},
+        },
+      };
+
+      assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
     });
   });
 </script>
