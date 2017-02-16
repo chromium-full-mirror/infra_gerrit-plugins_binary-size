@@ -114,7 +114,7 @@
               this.change.project,
           patch_issue: this.change._number,
           patch_project: this.change.project,
-          patch_ref: this.revision.fetch.ref,
+          patch_ref: this.revision.ref,
           patch_set: this.revision._number,
           patch_storage: 'gerrit',
         },
