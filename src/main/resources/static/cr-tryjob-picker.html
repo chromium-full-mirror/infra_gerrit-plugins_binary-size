@@ -62,7 +62,7 @@ found in the LICENSE file.
           bind-value="{{_filter}}">
       <div class="list">
         <template is="dom-repeat"
-            items="[[buckets]]"
+            items="[[pluginConfig.buckets]]"
             as="bucket"
             filter="[[_computeBucketFilterFn(_filter)]]">
           <div class="bucket">
@@ -73,12 +73,12 @@ found in the LICENSE file.
                 filter="[[_computeBuilderFilterFn(_filter)]]">
               <label>
                 <input type="checkbox"
-                    value$="[[builder.name]]"
+                    value$="[[builder]]"
                     data-bucket$="[[bucket.name]]"
-                    checked$="[[_computeChecked(bucket.name, builder.name)]]"
+                    checked$="[[_computeChecked(bucket.name, builder)]]"
                     disabled$="[[disabled]]"
                     on-change="_handleCheckboxChange">
-                [[builder.name]]
+                [[builder]]
               </label>
             </template>
           </div>

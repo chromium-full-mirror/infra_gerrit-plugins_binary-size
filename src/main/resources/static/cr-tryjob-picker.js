@@ -9,10 +9,6 @@
 
     properties: {
       baseUrl: String,
-      buckets: {
-        type: Array,
-        value: function() { return []; },
-      },
       change: Object,
       revision: Object,
       oauthToken: String,
@@ -87,7 +83,7 @@
     },
 
     _computeBuildSetTag: function(config, changeNum, patchNum) {
-      return 'buildset:patch/gerrit/' + config.gerrit_host + '/' +
+      return 'buildset:patch/gerrit/' + config.gerritHost + '/' +
           changeNum + '/' + patchNum;
     },
 
@@ -103,14 +99,14 @@
           revision: this.revision.commit.commit,
           branch: this.change.branch,
           project: this.change.project,
-          repo_url: 'https://' + this.pluginConfig.git_host + '/' +
+          repo_url: 'https://' + this.pluginConfig.gitHost + '/' +
               this.change.project,
-          url: 'https://' + this.pluginConfig.gerrit_host + '/c/' +
+          url: 'https://' + this.pluginConfig.gerritHost + '/c/' +
               this.change._number + '/' + this.revision._number,
         }],
         properties: {
-          patch_gerrit_url: 'https://' + this.pluginConfig.gerrit_host,
-          patch_git_url: 'https://' + this.pluginConfig.git_host + '/' +
+          patch_gerrit_url: 'https://' + this.pluginConfig.gerritHost,
+          patch_git_url: 'https://' + this.pluginConfig.gitHost + '/' +
               this.change.project,
           patch_issue: this.change._number,
           patch_project: this.change.project,

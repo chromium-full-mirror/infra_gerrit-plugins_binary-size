@@ -2,50 +2,38 @@
 
 ## Usage
 
-This relies on a `buildbucket.config` file present in `refs/meta/config` in
-`All-Projects` to specify the Gerrit and Git hostnames as well as for specifying
-builders available to all projects. An example buildbucket.config is below:
+This plugin is configured via the `buildbucket.config` file present in the
+repo's `refs/meta/config` ref, as well as the same file in all repositories
+in the repo's inheritance chain (up to and including All-Projects).
+
+An example buildbucket.config is below:
 
 ```
 [host]
   git = "chromium.googlesource.com"
   gerrit = "chromium-review.googlesource.com"
 
-[builder "chromium.buildbucket.swarming:infra_presubmit"]
-  category =
-[builder "chromium.buildbucket.swarming:infra_linux64"]
-  category =
-[builder "chromium.buildbucket.swarming:infra_mac"]
-  category =
-[builder "chromium.buildbucket.swarming:infra_win"]
-  category =
-[builder "tryserver.infra:Infra Presubmit"]
-  category =
-[builder "tryserver.infra:Infra Linux Trusty 64 Tester"]
-  category =
-[builder "tryserver.infra:Infra Linux Precise 32 Tester"]
-  category =
-[builder "tryserver.infra:Infra Mac Tester"]
-  category =
-[builder "tryserver.infra:Infra Win Tester"]
-  category =
+[bucket "chromium.buildbucket.swarming"]
+  builder = infra_presubmit
+  builder = infra_linux64
+  builder = infra_mac
+  builder = infra_win
+[bucket "tryserver.infra"]
+  builder = Infra Presubmit
+  builder = Infra Linux Trusty 64 Tester
+  builder = Infra Linux Precise 32 Tester
+  builder = Infra Mac Tester
+  builder = Infra Win Tester
 ```
 
-NOTE: The empty category field **must** be present.
+In the vast majority of cases, the `host.git` and `host.gerrit` values are
+global to the entire host, so that stanza is specified in the All-Projects
+repo. Buckets and builders, on the other hand, are almost always very
+repository-specific, and so are only specified in "leaf" repositories which
+are not in any other repo's inheritance chain.
 
-An example `project.config` is below:
-
-```
-[plugin "buildbucket"]
-  bucket = tryserver.infra
-  bucket = chromium.buildbucket.swarming
-```
-
-This allows administrators to restrict the display of builders according to
-project.
-
-All changes to these files are instantly reflected. There is no caching period
-or need to restart the server.
+All changes to `buildbucket.config` files are instantly reflected. There is no
+caching period or need to restart the server.
 
 ## Development
 

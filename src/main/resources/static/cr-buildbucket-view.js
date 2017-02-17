@@ -38,10 +38,6 @@
         type: Array,
         computed: '_computeValidPatchNums(change, revision._number)',
       },
-      _buckets: {
-        type: Array,
-        value: function() { return []; },
-      },
       _buildResults: Array,
       _pluginConfig: Object,
       _email: String,
@@ -91,16 +87,10 @@
 
       var pluginName = this.pluginContext.getPluginName();
       var project = this.change.project;
-      var promises = [];
 
-      promises.push(this._getConfig(project, pluginName).then(
-          function(config) { this._pluginConfig = config; }.bind(this)));
-
-      promises.push(this._getBucketList(project, pluginName).then(
-          function(buckets) { this._buckets = buckets; }.bind(this)));
-
-      return Promise.all(promises).then(function() {
-        this._getOAuthToken().then(function() {
+      return this._getConfig(project, pluginName).then(
+        function(config) { this._pluginConfig = config; }.bind(this)).then(
+        function() { this._getOAuthToken().then(function() {
           this._refreshBuildResults().then(function() {
             this._loading = false;
           }.bind(this));
@@ -263,7 +253,7 @@
 
     _computeBuildTags: function(config, changeNum, validPatchNums) {
       return validPatchNums.map(function(patchNum) {
-        return 'buildset:patch/gerrit/' + config.gerrit_host + '/' +
+        return 'buildset:patch/gerrit/' + config.gerritHost + '/' +
             changeNum + '/' + patchNum;
       });
     },
@@ -403,22 +393,6 @@
         }
 
         return this._getResponseObject(response);
-      }.bind(this));
-    },
-
-    _getBucketList: function(projectName, pluginName) {
-      var bucketsURL = '/projects/' + encodeURIComponent(projectName) + '/' +
-          encodeURIComponent(pluginName) + '~list';
-      var opts = {credentials: 'same-origin'};
-      return fetch(bucketsURL, opts).then(function(response) {
-        if (!response.ok) {
-          console.error(response.statusText);
-          return [];
-        }
-
-        return this._getResponseObject(response).then(function(response) {
-          return response.buckets;
-        });
       }.bind(this));
     },
 

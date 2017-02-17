@@ -79,7 +79,7 @@ found in the LICENSE file.
               [[_computeExpBuildsButtonText(_showExpBuilds)]]
             </gr-button>
           </span>
-          <span hidden$="[[_computeChooseTryJobsHidden(_buckets, _oauthToken)]]">
+          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _oauthToken)]]">
             <span tabindex="-1">/</span>
             <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
           </span>
@@ -116,7 +116,6 @@ found in the LICENSE file.
     <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>
       <cr-tryjob-picker
           base-url="[[baseUrl]]"
-          buckets="[[_buckets]]"
           change="[[change]]"
           revision="[[revision]]"
           oauth-token="[[_oauthToken]]"
