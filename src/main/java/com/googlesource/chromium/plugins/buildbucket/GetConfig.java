@@ -56,7 +56,7 @@ class GetConfig implements RestReadView<ProjectResource> {
       LOG.info("Found bucket: " + subsection);
       Bucket bucket = new Bucket();
       bucket.name = subsection;
-      bucket.builders = new ArrayList(Arrays.asList(
+      bucket.builders = new ArrayList<String>(Arrays.asList(
             cfg.getStringList(BUCKET_SECTION, subsection, BUILDER_KEY)));
       result.buckets.add(bucket);
     }
