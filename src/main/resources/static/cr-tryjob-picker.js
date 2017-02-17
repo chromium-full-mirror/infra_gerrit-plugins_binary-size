@@ -188,8 +188,7 @@
             return;
           }
         }
-        this._selectedBuilds = {__lastUpdated: 0};
-        this._clientOperationId = null;
+        this._reset();
         this.fire('close', null, {bubbles: false});
       }.bind(this));
     },
@@ -208,10 +207,27 @@
       }.bind(this));
     },
 
-    _handleCancelTap: function(e) {
-      e.preventDefault();
+    _reset: function() {
       this._clientOperationId = null;
       this._selectedBuilds = {__lastUpdated: 0};
+      this._uncheckAllBoxes();
+    },
+
+    _uncheckAllBoxes: function() {
+      // Programmatically changing the checked attribute does not trigger a
+      // change event, which means that binding the value to _selectedBuilds
+      // won’t actually cause the checkbox to be unchecked. This must be done
+      // manually.
+      var els = Polymer.dom(this.root).querySelectorAll(
+          'input[type="checkbox"]');
+      for (var i = 0; i < els.length; i++) {
+        els[i].checked = false;
+      }
+    },
+
+    _handleCancelTap: function(e) {
+      e.preventDefault();
+      this._reset();
       this.fire('close', null, {bubbles: false});
     },
   });
