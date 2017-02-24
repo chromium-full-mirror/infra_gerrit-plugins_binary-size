@@ -45,6 +45,11 @@ found in the LICENSE file.
         cursor: pointer;
         display: block;
       }
+      .helpText {
+        border-top: 1px solid #ddd;
+        color: #666;
+        padding: 1em;
+      }
       footer {
         border-top: 1px solid #ddd;
         display: flex;
@@ -85,6 +90,11 @@ found in the LICENSE file.
         </template>
       </div>
     </main>
+    <div class="helpText">
+      Don’t see the bots you want? Edit this repo’s
+      <a href="https://[[pluginConfig.gitHost]]/[[change.project]]/+/refs/meta/config/buildbucket.config">buildbucket.config</a>
+      to add them.
+    </div>
     <footer>
       <gr-button
           primary
