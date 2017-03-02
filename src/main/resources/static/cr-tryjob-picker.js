@@ -106,11 +106,11 @@
         }],
         properties: {
           patch_gerrit_url: 'https://' + this.pluginConfig.gerritHost,
-          patch_git_url: 'https://' + this.pluginConfig.gitHost + '/' +
-              this.change.project,
           patch_issue: this.change._number,
           patch_project: this.change.project,
           patch_ref: this.revision.ref,
+          patch_repository_url: 'https://' + this.pluginConfig.gitHost + '/' +
+              this.change.project,
           patch_set: this.revision._number,
           patch_storage: 'gerrit',
         },
