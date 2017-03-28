@@ -96,9 +96,6 @@
         builder_name: builder,
         changes: [{
           author: {email: this.change.owner.email},
-          revision: this.revision.commit.commit,
-          branch: this.change.branch,
-          project: this.change.project,
           repo_url: 'https://' + this.pluginConfig.gitHost + '/' +
               this.change.project,
           url: 'https://' + this.pluginConfig.gerritHost + '/c/' +
