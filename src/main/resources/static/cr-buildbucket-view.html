@@ -33,40 +33,69 @@ found in the LICENSE file.
         margin: .5em var(--default-hozizontal-margin, .5rem);
       }
       .build {
-        background-color: #e0e0e0;
+        display: flex;
         font-size: .9em;
         margin-right: 1px;
         max-width: 1.35em;
         overflow: hidden;
+        padding: .45em 0em .45em 1.35em;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .buildRun {
-        color: #000;
-        display: block;
-        padding: .45em 1.35em;
-        text-decoration: none;
+      .build.started {
+        background-color: #f7dc68;
       }
-      .buildRun:hover {
-        text-decoration: underline;
+      .build.success {
+        background-color: #8fdf5f;
+      }
+      .build.failure {
+        background-color: #df5f5f;
+        color: #fff;
+      }
+      .build.infraFailure,
+      .build.canceled {
+        background-color: #e0b0ff;
       }
       .build:last-of-type {
         margin-right: 0;
         max-width: none;
+        padding: .45em 1.35em;
       }
-      .started {
-        background-color: #f7dc68;
+      .buildRun {
+        text-decoration: none;
+        color: #000;
       }
-      .success {
-        background-color: #8fdf5f;
-      }
-      .failure {
-        background-color: #df5f5f;
+      .buildRun.failure {
         color: #fff;
       }
-      .infraFailure,
-      .canceled {
-        background-color: #e0b0ff;
+      .buildRun:hover {
+        text-decoration: underline;
+      }
+      .buildRun::before {
+        background-position: center;
+        background-repeat: no-repeat;
+        content: ' ';
+        display: block;
+        height: 1em;
+        width: 1em;
+        position: absolute;
+        margin-top: .25em;
+        margin-left: -1.2em;
+      }
+      .buildRun.started::before {
+        background-image: url('images/started.svg');
+      }
+      .buildRun.success::before {
+        background-image: url('images/success.svg');
+      }
+      .buildRun.failure::before {
+        background-image: url('images/failure.svg');
+      }
+      .buildRun.infraFailure::before {
+        background-image: url('images/infraFailure.svg');
+      }
+      .buildRun.canceled::before {
+        background-image: url('images/canceled.svg');
       }
     </style>
     <div hidden$="[[_loading]]">
@@ -90,10 +119,10 @@ found in the LICENSE file.
         <template is="dom-repeat" items="[[_buildResults]]" as="builder">
           <div class="builder">
             <template is="dom-repeat" items="[[builder]]" as="build">
-              <div class="build">
+              <div class$="build [[_getBuildRunClass(build)]]">
                 <a class$="buildRun [[_getBuildRunClass(build)]]"
-                   href$="[[build.url]]"
-                   target="_blank">[[_getBuilder(build)]]</a>
+                   href$="[[build.url]]" target="_blank">
+                  [[_getBuilder(build)]]</a>
               </div>
             </template>
           </div>
@@ -103,10 +132,10 @@ found in the LICENSE file.
         <template is="dom-repeat" items="[[_expBuildResults]]" as="builder">
           <div class="builder">
             <template is="dom-repeat" items="[[builder]]" as="build">
-              <div class="build">
+              <div class$="build [[_getBuildRunClass(build)]]">
                 <a class$="buildRun [[_getBuildRunClass(build)]]"
-                   href$="[[build.url]]"
-                   target="_blank">[[_getBuilder(build)]]</a>
+                   href$="[[build.url]]" target="_blank">
+                  [[_getBuilder(build)]]</a>
               </div>
             </template>
           </div>

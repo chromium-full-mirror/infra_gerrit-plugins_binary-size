@@ -299,23 +299,36 @@
     },
 
     _getBuildRunClass: function(build) {
-      var classes = [];
       if (build.status === BuildStatus.STARTED) {
-        classes.push('started');
-      } else if (build.status === BuildStatus.COMPLETED) {
+        return 'started';
+      }
+      if (build.status === BuildStatus.COMPLETED) {
         if (build.result === BuildResult.SUCCESS) {
-          classes.push('success');
-        } else if (build.result === BuildResult.FAILURE) {
+          return 'success';
+        }
+        if (build.result === BuildResult.FAILURE) {
           if (build.failure_reason === BuildFailureReason.BUILD_FAILURE) {
-            classes.push('failure');
-          } else {
-            classes.push('infraFailure');
+            return 'failure';
           }
-        } else if (build.result === BuildResult.CANCELED) {
-          classes.push('canceled');
+          return 'infraFailure';
+        }
+        if (build.result === BuildResult.CANCELED) {
+          return 'canceled';
         }
       }
-      return classes.join(' ');
+      return '';
+    },
+
+    _getBuildIcon: function(build) {
+      var iconMap = {
+        'started': '\u29D6',
+        'success': '\u2713',
+        'failure': '\u2717',
+        'infraFailure': '\u26A0',
+        'canceled': '\u25BD',
+        '': ''
+      };
+      return iconMap[this._getBuildRunClass(build)];
     },
 
     _getOAuthToken: function() {
