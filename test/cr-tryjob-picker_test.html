@@ -40,14 +40,14 @@ found in the LICENSE file.
       assert.isTrue(fn());
 
       fn = element._computeBucketFilterFn('geRP');
-      assert.isTrue(fn({builders: [{name: 'blerp'}, {name: 'GERP'}]}));
-      assert.isTrue(fn({builders: [{name: 'gerp'}]}));
-      assert.isFalse(fn({builders: [{name: 'blerp'}]}));
+      assert.isTrue(fn({builders: ['blerp', 'GERP']}));
+      assert.isTrue(fn({builders: ['gerp']}));
+      assert.isFalse(fn({builders: ['blerp']}));
 
       fn = element._computeBuilderFilterFn('GErp');
-      assert.isTrue(fn({name: 'GERP'}));
-      assert.isTrue(fn({name: 'gerp'}));
-      assert.isFalse(fn({name: 'blerp'}));
+      assert.isTrue(fn('GERP'));
+      assert.isTrue(fn('gerp'));
+      assert.isFalse(fn('blerp'));
     });
 
     test('buildset tag', function() {

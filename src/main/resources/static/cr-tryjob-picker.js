@@ -38,7 +38,7 @@
       filterStr = filterStr.toLowerCase();
       return function(bucket) {
         return !!bucket.builders.find(function(builder) {
-          return builder.name.toLowerCase().indexOf(filterStr) !== -1;
+          return builder.toLowerCase().indexOf(filterStr) !== -1;
         });
       };
     },
@@ -49,7 +49,7 @@
       }
       filterStr = filterStr.toLowerCase();
       return function(builder) {
-        return builder.name.toLowerCase().indexOf(filterStr) !== -1;
+        return builder.toLowerCase().indexOf(filterStr) !== -1;
       };
     },
 
