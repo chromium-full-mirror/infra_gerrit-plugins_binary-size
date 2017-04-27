@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--
+Copyright 2017 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+<title>cr-buildbucket-client</title>
+
+<script src="./bower_components/webcomponentsjs/webcomponents-lite.min.js"></script>
+<script src="./bower_components/web-component-tester/browser.js"></script>
+
+<link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
+<link rel="import" href="../src/main/resources/static/cr-buildbucket-client.html">
+
+<test-fixture id="instanceOne">
+  <template>
+    <cr-buildbucket-client></cr-buildbucket-client>
+  </template>
+</test-fixture>
+<test-fixture id="instanceTwo">
+  <template>
+    <cr-buildbucket-client></cr-buildbucket-client>
+  </template>
+</test-fixture>
+
+<script>
+  suite('cr-buildbucket-client basic tests', function() {
+    let element;
+    let otherInstance;
+    let sandbox;
+
+    setup(function() {
+      element = fixture('instanceOne');
+      otherInstance = fixture('instanceTwo');
+      sandbox = sinon.sandbox.create();
+
+      sandbox.stub(gapi, 'load', (_, resolve) => { resolve(); });
+      gapi.auth = {
+        init: () => { throw Error('should be stubbed'); },
+        authorize: () => { throw Error('should be stubbed'); },
+      };
+      sandbox.stub(element, '_isSignedIn', () => true);
+    });
+
+    teardown(function() {
+      sandbox.restore();
+    });
+
+    test('valid token', function() {
+      let now = ~~(Date.now() / 1000);
+      let expiration = (now + 3600) + '';
+      assert.isFalse(element._oauthTokenIsValid(null));
+      assert.isFalse(element._oauthTokenIsValid(undefined));
+      assert.isFalse(element._oauthTokenIsValid({access_token: 'foo'}));
+      assert.isFalse(element._oauthTokenIsValid({expires_at: expiration}));
+      assert.isTrue(element._oauthTokenIsValid({
+        access_token: 'foo',
+        expires_at: expiration,
+      }));
+      assert.isFalse(element._oauthTokenIsValid({
+        access_token: 'foo',
+        expires_at: (now - 5) + '',
+      }))
+    });
+
+    test('multiple oauth config calls', function(done) {
+      let oauthConfigStub =
+          sandbox.stub(element, '_getOAuthConfig', () => Promise.resolve({
+            auth_url: '',
+            proxy_url: '',
+            client_id: 'test_client_id',
+            email: 'andybons@chromium.org'
+          }));
+      sandbox.stub(gapi.auth, 'init', (resolve) => { resolve(); });
+      element._configureOAuthLibrary().then(() => {
+        element._configureOAuthLibrary().then(() => {
+          assert.equal(oauthConfigStub.callCount, 1);
+          [
+            element._sharedAuthState,
+            otherInstance._sharedAuthState,
+          ].forEach((sharedState) => {
+            assert.isTrue(sharedState['oauth_configured']);
+            assert.equal(sharedState['oauth_client_id'], 'test_client_id');
+            assert.equal(sharedState['oauth_email'], 'andybons@chromium.org');
+          });
+          done();
+        });
+      }).catch((err) => { done(err); });
+    });
+
+    test('get oauth token', function(done) {
+      let now = ~~(Date.now() / 1000);
+      const TOKEN = {
+        state: '',
+        access_token: 'test_access_token',
+        token_type: 'Bearer',
+        expires_in: '3600',
+        scope: 'test scope',
+        client_id: 'test_client_id',
+        response_type: 'token',
+        issued_at: now + '',
+        expires_at: (now + 3600) + '',
+        _aa: '1',
+        status: {
+          google_logged_in: false,
+          signed_in: true,
+          method: 'AUTO'
+        }
+      };
+      let refreshTokenStub =
+          sandbox.stub(element, '_refreshToken', () => Promise.resolve(TOKEN));
+      let configureStub = sandbox.stub(element, '_configureOAuthLibrary',
+          () => Promise.resolve());
+
+      element.getOAuthToken().then(() => {
+        element.getOAuthToken().then(() => {
+          assert.equal(configureStub.callCount, 1);
+          assert.equal(refreshTokenStub.callCount, 1);
+          [
+            element._sharedAuthState,
+            otherInstance._sharedAuthState,
+          ].forEach((sharedState) => {
+            assert.deepEqual(sharedState['oauth_token'], TOKEN);
+          });
+          done();
+        });
+      }).catch((err) => { done(err); });
+    });
+
+    test('get build results', function(done) {
+      sandbox.stub(element, '_fetchWithTags', (_, i) => Promise.resolve({
+        builds: ['build_' + i],
+      }));
+      element.getBuildResults(['tag1', 'tag2']).then((builds) => {
+        assert.deepEqual(builds, ['build_tag1', 'build_tag2']);
+        done();
+      });
+    });
+  });
+</script>
+

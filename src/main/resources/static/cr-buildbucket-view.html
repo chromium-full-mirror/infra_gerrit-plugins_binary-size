@@ -3,6 +3,7 @@ Copyright 2016 The Chromium Authors. All rights reserved.
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
+<link rel="import" href="./cr-buildbucket-client.html">
 <link rel="import" href="./cr-tryjob-picker.html">
 
 <dom-module id="cr-buildbucket-view">
@@ -108,7 +109,7 @@ found in the LICENSE file.
               [[_computeExpBuildsButtonText(_showExpBuilds)]]
             </gr-button>
           </span>
-          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _oauthToken)]]">
+          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _loggedIn)]]">
             <span tabindex="-1">/</span>
             <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
           </span>
@@ -149,11 +150,13 @@ found in the LICENSE file.
           base-url="[[baseUrl]]"
           change="[[change]]"
           revision="[[revision]]"
-          oauth-token="[[_oauthToken]]"
+          oauth-token="[[_oauthAccessToken]]"
           plugin-config="[[_pluginConfig]]"
           on-close="_handleChooseTryJobsClose"></cr-tryjob-picker>
     </gr-overlay>
+    <cr-buildbucket-client id="client"
+        base-url=[[baseUrl]]
+        on-auth-change="_handleAuthChange"></cr-buildbucket-client>
   </template>
-  <script src="https://apis.google.com/js/platform.js"></script>
   <script src="cr-buildbucket-view.js"></script>
 </dom-module>

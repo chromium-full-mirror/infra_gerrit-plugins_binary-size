@@ -11,7 +11,6 @@
       baseUrl: String,
       change: Object,
       revision: Object,
-      oauthToken: String,
       pluginConfig: Object,
       disabled: {
         type: Boolean,
@@ -151,19 +150,6 @@
       return payload;
     },
 
-    _sendTriggerRequest: function(selectedBuilds, opId) {
-      var payload = this._getTriggerPayload(selectedBuilds, opId);
-      var headers = new Headers({
-        'Authorization': 'Bearer ' + this.oauthToken,
-        'Content-Type': 'application/json',
-      });
-      return fetch(this.baseUrl + '/builds/batch', {
-        method: 'PUT',
-        headers: headers,
-        body: JSON.stringify(payload),
-      });
-    },
-
     _handleTriggerResponse: function(resp) {
       this.disabled = false;
 
@@ -195,13 +181,22 @@
       this.disabled = true;
       this._clientOperationId =
           this._clientOperationId || this._getClientOperationId();
-      this._sendTriggerRequest(this._selectedBuilds, this._clientOperationId)
-          .then(this._handleTriggerResponse.bind(this))
-          .catch(function(err) {
+      this.$.client.getOAuthToken().then(() => {
+        let payload = this._getTriggerPayload(this._selectedBuilds,
+            this._clientOperationId);
+        this.$.client.sendTriggerBuildRequest(payload).then(
+            this._handleTriggerResponse.bind(this)).catch(function(err) {
+              this.disabled = false;
+              alert('There was a problem scheduling your build. ' +
+                  'Please try again.');
+              console.error(err);
+            }.bind(this));
+      }).catch((err) => {
         this.disabled = false;
-        alert('There was a problem scheduling your build. Please try again.');
+        alert('There was a problem refreshing the OAuth token. ' +
+            'Please try again.');
         console.error(err);
-      }.bind(this));
+      });
     },
 
     _reset: function() {

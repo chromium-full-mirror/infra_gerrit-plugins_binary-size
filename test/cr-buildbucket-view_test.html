@@ -21,10 +21,52 @@ found in the LICENSE file.
 
 <script>
   suite('cr-buildbucket-view basic tests', function() {
-    var element;
+    let element;
+    let sandbox;
 
     setup(function() {
       element = fixture('basic');
+      sandbox = sinon.sandbox.create();
+    });
+
+    teardown(function() {
+      sandbox.restore();
+    });
+
+    test('auth change', function() {
+      assert.isFalse(element._loggedIn);
+      element._handleAuthChange({detail: {loggedIn: true}});
+      assert.isTrue(element._loggedIn);
+      element._handleAuthChange({detail: {}});
+      assert.isFalse(element._loggedIn);
+    });
+
+    test('exponential backoff', function(done) {
+      sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
+      sandbox.stub(element.$.client, 'getBuildResults',
+          () => Promise.reject('nope'));
+      let timeoutMs = element._updateIntervalMs;
+      element._refreshBuildResults().catch(() => {
+        assert.isTrue(element._updateIntervalMs > 2 * timeoutMs);
+        done();
+      });
+    });
+
+    test('builds grouping', function() {
+      const BUILDS = [{
+        tags: ['builder:Infra Linux Trusty 64 Tester'],
+        parameters_json: '{\"properties\": {\"category\": \"cq\"}}'
+      }, {
+        tags: ['builder:Infra Linux Trusty 32 Tester'],
+        parameters_json: '{\"properties\": {\"category\": \"cq_experimental\"}}'
+      }];
+      element._updateBuilds(BUILDS);
+      assert.equal(element._buildResults.length, 1);
+      assert.equal(element._expBuildResults.length, 1);
+      assert.equal(element._buildResults[0].length, 1);
+      assert.equal(element._expBuildResults[0].length, 1);
+      assert.deepEqual(element._buildResults[0][0], BUILDS[0]);
+      assert.deepEqual(element._expBuildResults[0][0], BUILDS[1]);
     });
 
     test('valid patch numbers', function() {

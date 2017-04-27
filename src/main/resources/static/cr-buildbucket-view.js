@@ -4,6 +4,7 @@
 (function() {
   'use strict';
 
+  var EMAIL_SCOPE = 'email';
   var BUILDER_TAG_PREFIX = 'builder:';
   var DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
   var MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
@@ -54,9 +55,11 @@
         type: Boolean,
         value: false,
       },
+      _loggedIn: {
+        type: Boolean,
+        value: false,
+      },
       _lastUpdate: String,
-      _oauthToken: String,
-      _oauthClientID: String,
       _showExpBuilds: {
         type: Boolean,
         value: false,
@@ -79,6 +82,12 @@
     detached: function() {
       this.unlisten(document, 'visibilitychange', '_handleVisibilityChange');
       window.clearTimeout(this._updateTimeoutID);
+
+      // Because a reference to this element is maintained in buildbucket.js,
+      // these properties should be cleared so that stale builds from other
+      // changes are not shown while the new element is reloaded.
+      this._buildResults = [];
+      this._expBuildResults = [];
     },
 
     reload: function() {
@@ -88,93 +97,55 @@
       var pluginName = this.pluginContext.getPluginName();
       var project = this.change.project;
 
-      return this._getConfig(project, pluginName).then(
-        function(config) { this._pluginConfig = config; }.bind(this)).then(
-        function() { this._getOAuthToken().then(function() {
-          this._refreshBuildResults().then(function() {
-            this._loading = false;
-          }.bind(this));
-        }.bind(this));
-      }.bind(this));
+      return this.$.client.getConfig(project, pluginName).then((config) => {
+          this._pluginConfig = config;
+        }).then(() => {
+          this._refreshBuildResults().then(() => { this._loading = false; });
+        });
+    },
+
+    _handleAuthChange: function(e) {
+      this._loggedIn = !!e.detail.loggedIn;
     },
 
     _refreshBuildResults: function() {
-      return this._getBuildResults().then(function(allBuilds) {
-        var builds = [];
-        var experimentalBuilds = [];
-        allBuilds.forEach(function(b) {
-          var params = {};
-          try {
-            params = JSON.parse(b.parameters_json);
-          } catch (e) {
-            console.error(e);
-          }
-          if (params.properties &&
-              params.properties.category === 'cq_experimental') {
-            experimentalBuilds.push(b);
-          } else {
-            builds.push(b);
-          }
-        });
-        this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
-        this._lastUpdate = new Date().toLocaleTimeString();
-        this._buildResults = this._groupByBuilderTag(builds);
-        this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
-      }.bind(this)).catch(function() {
-        this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
-            (1 + Math.random()) * this._updateIntervalMs * 2);
-      }.bind(this)).then(function() {
-        this._updateTimeoutID =
-            window.setTimeout(this._updateTimerFired.bind(this),
-                this._updateIntervalMs);
-      }.bind(this));
+      return this.$.client.getOAuthToken().then(() => {
+        return this.$.client.getBuildResults(this._buildTags).then(
+            (allBuilds) => {
+              this._updateBuilds(allBuilds);
+            }).catch((err) => {
+              this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
+                  (1 + Math.random()) * this._updateIntervalMs * 2);
+              console.error(err);
+            }).then(() => {
+              this._updateTimeoutID =
+                  window.setTimeout(this._updateTimerFired.bind(this),
+                      this._updateIntervalMs);
+            });
+      });
     },
 
-    _getBuildResults: function() {
-      var buildFields = [
-        'failure_reason',
-        'id',
-        'parameters_json',
-        'result',
-        'status',
-        'tags',
-        'url',
-      ];
-      var buildURLPart = this.baseUrl +
-          '/search' +
-          '?max_builds=500' +
-          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
-          '&tag=';
-
-      var headers = new Headers();
-      if (this._oauthToken) {
-        headers.set('Authorization', 'Bearer ' + this._oauthToken);
-      }
-      var opts = {headers: headers};
-      var promises = [];
-      for (var i = 0; i < this._buildTags.length; i++) {
-        promises.push(fetch(
-          buildURLPart + encodeURIComponent(this._buildTags[i]), opts
-        ).then(function(response) {
-          if (!response.ok) {
-            console.error(response.statusText);
-            if (response.body && response.body.then) {
-              return response.body.then(function(text) {
-                return Promise.reject(text);
-              });
-            }
-            return Promise.reject(response.statusText);
-          }
-          return response.json();
-        }));
-      }
-      return Promise.all(promises).then(function(responses) {
-        var builds = [];
-        for (var i = 0; i < responses.length; i++) {
-          builds = builds.concat(responses[i].builds || []);
+    _updateBuilds: function(allBuilds) {
+      var builds = [];
+      var experimentalBuilds = [];
+      allBuilds.forEach((b) => {
+        var params = {};
+        try {
+          params = JSON.parse(b.parameters_json);
+        } catch (e) {
+          console.error(e);
         }
-        return builds;
+        if (params.properties &&
+            params.properties.category === 'cq_experimental') {
+          experimentalBuilds.push(b);
+        } else {
+          builds.push(b);
+        }
       });
+      this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+      this._lastUpdate = new Date().toLocaleTimeString();
+      this._buildResults = this._groupByBuilderTag(builds);
+      this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
     },
 
     _handleVisibilityChange: function(e) {
@@ -275,8 +246,8 @@
       this._showExpBuilds = !this._showExpBuilds;
     },
 
-    _computeChooseTryJobsHidden(buckets, oauthToken) {
-      return buckets.length === 0 || !oauthToken;
+    _computeChooseTryJobsHidden(buckets, loggedIn) {
+      return buckets.length === 0 || !loggedIn;
     },
 
     _handleChooseTryJobsTap: function(e) {
@@ -329,91 +300,6 @@
         '': ''
       };
       return iconMap[this._getBuildRunClass(build)];
-    },
-
-    _getOAuthToken: function() {
-      if (this._oauthToken) {
-        return Promise.resolve(true);
-      }
-
-      return this._configureOAuthLibrary().then(function() {
-        return gapi.auth.authorize({
-          client_id: this._oauthClientID,
-          immediate: true,
-          scope: 'email',
-          login_hint: this._email,
-        });
-      }.bind(this)).then(function(token) {
-        this._oauthToken = token['access_token'];
-      }.bind(this)).catch(function() {
-        this._oauthToken = null;
-      }.bind(this));
-    },
-
-    _configureOAuthLibrary: function() {
-      return new Promise(function(resolve, reject) {
-        // gapi.config is available in 'config_min', not 'config'.
-        gapi.load('config_min', resolve, reject);
-      }).then(function() {
-        return this._getOAuthConfig();
-      }.bind(this)).then(function(config) {
-        if (config.hasOwnProperty('auth_url') && config['auth_url']) {
-          gapi.config.update('oauth-flow/authUrl', config['auth_url']);
-        }
-        if (config.hasOwnProperty('proxy_url') && config['proxy_url']) {
-          gapi.config.update('oauth-flow/proxyUrl', config['proxy_url']);
-        }
-        this._oauthClientID = config['client_id'];
-        this._email = config['email'];
-        return new Promise(function(resolve, reject) {
-          // Loading auth has a side-effect. The URLs should be set before
-          // loading it.
-          gapi.load('auth', function() {
-            gapi.auth.init(resolve);
-          }, reject);
-        });
-      }.bind(this));
-    },
-
-    _getOAuthConfig: function() {
-      var authConfigURL = '/accounts/self/oauthconfig';
-      var opts = {
-        headers: new Headers({'Accept': 'application/json'}),
-        credentials: 'same-origin',
-      };
-      return fetch(authConfigURL, opts).then(function(response) {
-        if (!response.ok) {
-          console.error(response.statusText);
-          if (response.body && response.body.then) {
-            return response.body.then(function(text) {
-              return Promise.reject(text);
-            });
-          }
-          return Promise.reject(response.statusText);
-        }
-        return this._getResponseObject(response);
-      }.bind(this));
-    },
-
-    _getConfig: function(projectName, pluginName) {
-      var configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
-          encodeURIComponent(pluginName) + '~config';
-      var opts = {credentials: 'same-origin'};
-      return fetch(configURL, opts).then(function(response) {
-        if (!response.ok) {
-          console.error(response.statusText);
-          return {};
-        }
-
-        return this._getResponseObject(response);
-      }.bind(this));
-    },
-
-    _getResponseObject: function(response) {
-      var JSON_PREFIX = ')]}\'';
-      return response.text().then(function(text) {
-        return JSON.parse(text.substring(JSON_PREFIX.length));
-      });
     },
   });
 })();
