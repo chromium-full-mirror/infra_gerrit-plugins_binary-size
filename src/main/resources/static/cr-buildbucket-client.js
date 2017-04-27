@@ -52,9 +52,9 @@
     },
 
     getConfig: function(projectName, pluginName) {
-      var configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
+      let configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
           encodeURIComponent(pluginName) + '~config';
-      var opts = {credentials: 'same-origin'};
+      let opts = {credentials: 'same-origin'};
       return fetch(configURL, opts).then((response) => {
         if (!response.ok) {
           console.error(response.statusText);
@@ -66,7 +66,7 @@
     },
 
     getBuildResults: function(buildTags) {
-      var buildFields = [
+      let buildFields = [
         'failure_reason',
         'id',
         'parameters_json',
@@ -75,14 +75,14 @@
         'tags',
         'url',
       ];
-      var baseBuildUrl = this.baseUrl +
+      let baseBuildUrl = this.baseUrl +
           '/search' +
           '?max_builds=500' +
           '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
           '&tag=';
 
-      var promises = [];
-      for (var i = 0; i < buildTags.length; i++) {
+      let promises = [];
+      for (let i = 0; i < buildTags.length; i++) {
         promises.push(this._fetchWithTags(baseBuildUrl, buildTags[i]));
       }
       return Promise.all(promises).then((responses) => {
@@ -91,7 +91,7 @@
     },
 
     sendTriggerBuildRequest: function(payload) {
-      var headers = new Headers({
+      let headers = new Headers({
         'Authorization': 'Bearer ' + this._getSharedAccessToken(),
         'Content-Type': 'application/json',
       });
@@ -155,7 +155,7 @@
         this._sharedAuthState[OAUTH_CLIENT_ID] = config['client_id'];
         this._sharedAuthState[OAUTH_EMAIL] = config['email'];
 
-        return new Promise(function(resolve) {
+        return new Promise((resolve) => {
           // Loading auth has a side-effect. The URLs should be set before
           // loading it.
           gapi.load('auth', () => { gapi.auth.init(resolve); });
@@ -168,23 +168,23 @@
     },
 
     _getOAuthConfig: function() {
-      var authConfigURL = '/accounts/self/oauthconfig';
-      var opts = {
+      let authConfigURL = '/accounts/self/oauthconfig';
+      let opts = {
         headers: new Headers({'Accept': 'application/json'}),
         credentials: 'same-origin',
       };
-      return fetch(authConfigURL, opts).then(function(response) {
+      return fetch(authConfigURL, opts).then((response) => {
         if (!response.ok) {
           console.error(response.statusText);
           if (response.body && response.body.then) {
-            return response.body.then(function(text) {
+            return response.body.then((text) => {
               return Promise.reject(text);
             });
           }
           return Promise.reject(response.statusText);
         }
         return this._getResponseObject(response);
-      }.bind(this));
+      });
     },
 
     _oauthTokenIsValid: function(token) {
@@ -218,8 +218,8 @@
     },
 
     _getResponseObject: function(response) {
-      var JSON_PREFIX = ')]}\'';
-      return response.text().then(function(text) {
+      let JSON_PREFIX = ')]}\'';
+      return response.text().then((text) => {
         return JSON.parse(text.substring(JSON_PREFIX.length));
       });
     },

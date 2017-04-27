@@ -32,11 +32,11 @@
 
     _computeBucketFilterFn: function(filterStr) {
       if (filterStr.length === 0) {
-        return function() { return true; };
+        return () => true;
       }
       filterStr = filterStr.toLowerCase();
       return function(bucket) {
-        return !!bucket.builders.find(function(builder) {
+        return !!bucket.builders.find((builder) => {
           return builder.toLowerCase().indexOf(filterStr) !== -1;
         });
       };
@@ -44,10 +44,10 @@
 
     _computeBuilderFilterFn: function(filterStr) {
       if (filterStr.length === 0) {
-        return function() { return true; };
+        return () => true;
       }
       filterStr = filterStr.toLowerCase();
-      return function(builder) {
+      return (builder) => {
         return builder.toLowerCase().indexOf(filterStr) !== -1;
       };
     },
@@ -66,9 +66,9 @@
     },
 
     _handleCheckboxChange: function(e) {
-      var el = e.target;
-      var bucket = el.getAttribute('data-bucket');
-      var builder = el.value;
+      let el = e.target;
+      let bucket = el.getAttribute('data-bucket');
+      let builder = el.value;
       if (el.checked) {
         this._selectedBuilds[this._builderKey(bucket, builder)] =
             {bucket: bucket, builder: builder};
@@ -91,7 +91,7 @@
     },
 
     _getParameters: function(bucket, builder) {
-      var parameters = {
+      let parameters = {
         builder_name: builder,
         changes: [{
           author: {email: this.change.owner.email},
@@ -118,19 +118,19 @@
     },
 
     _getTriggerPayload: function(selectedBuilds, opId) {
-      var payload = {builds: []};
+      let payload = {builds: []};
 
       // This must be deterministic via sorting so that operation IDs are
       // consistently generated.
-      var keys = Object.keys(selectedBuilds).sort();
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
+      let keys = Object.keys(selectedBuilds).sort();
+      for (let i = 0; i < keys.length; i++) {
+        let k = keys[i];
         if (!selectedBuilds.hasOwnProperty(k) || k === '__lastUpdated') {
           continue;
         }
 
-        var val = selectedBuilds[k];
-        var tags = [
+        let val = selectedBuilds[k];
+        let tags = [
           this._buildSetTag,
           'user_agent:gerrit',
           'builder:' + val.builder,
@@ -138,7 +138,7 @@
         if (val.bucket.toLowerCase().indexOf('master.') === 0) {
           tags.push('master:' + val.bucket.toLowerCase());
         }
-        var parameters = this._getParameters(val.bucket, val.builder);
+        let parameters = this._getParameters(val.bucket, val.builder);
         payload.builds.push({
           client_operation_id: opId + ':' + val.bucket + ':' + val.builder,
           bucket: val.bucket,
@@ -153,9 +153,9 @@
     _handleTriggerResponse: function(resp) {
       this.disabled = false;
 
-      resp.json().then(function(obj) {
+      resp.json().then((obj) => {
         if (!resp.ok) {
-          var message = obj.error.message || 'error code: ' + obj.error.code;
+          let message = obj.error.message || 'error code: ' + obj.error.code;
           alert('There was a problem scheduling your build: ' + message);
           return;
         }
@@ -163,8 +163,8 @@
         // If at least one build fails, then an error is shown to the user
         // instructing them to retry. The client operation ID is not cleared to
         // prevent the successful builds from being triggered more than once.
-        for (var i = 0; i < obj.results.length; i++) {
-          var r = obj.results[i];
+        for (let i = 0; i < obj.results.length; i++) {
+          let r = obj.results[i];
           if (r.error) {
             alert('There was a problem scheduling your build(s): ' +
                 r.error.message + '. Please try again.');
@@ -173,7 +173,7 @@
         }
         this._reset();
         this.fire('close', null, {bubbles: false});
-      }.bind(this));
+      });
     },
 
     _handleAddTap: function(e) {
@@ -185,12 +185,12 @@
         let payload = this._getTriggerPayload(this._selectedBuilds,
             this._clientOperationId);
         this.$.client.sendTriggerBuildRequest(payload).then(
-            this._handleTriggerResponse.bind(this)).catch(function(err) {
+            this._handleTriggerResponse.bind(this)).catch((err) => {
               this.disabled = false;
               alert('There was a problem scheduling your build. ' +
                   'Please try again.');
               console.error(err);
-            }.bind(this));
+            });
       }).catch((err) => {
         this.disabled = false;
         alert('There was a problem refreshing the OAuth token. ' +
@@ -210,9 +210,9 @@
       // change event, which means that binding the value to _selectedBuilds
       // won’t actually cause the checkbox to be unchecked. This must be done
       // manually.
-      var els = Polymer.dom(this.root).querySelectorAll(
+      let els = Polymer.dom(this.root).querySelectorAll(
           'input[type="checkbox"]');
-      for (var i = 0; i < els.length; i++) {
+      for (let i = 0; i < els.length; i++) {
         els[i].checked = false;
       }
     },
