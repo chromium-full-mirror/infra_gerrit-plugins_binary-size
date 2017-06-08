@@ -273,6 +273,9 @@
       if (build.status === BuildStatus.STARTED) {
         return 'started';
       }
+      if (build.status === BuildStatus.SCHEDULED) {
+        return 'scheduled';
+      }
       if (build.status === BuildStatus.COMPLETED) {
         if (build.result === BuildResult.SUCCESS) {
           return 'success';
