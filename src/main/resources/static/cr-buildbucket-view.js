@@ -260,6 +260,16 @@
       this.$.tryJobsPicker.close();
     },
 
+    _computePatchsetDescriptor: function(validPatchNums) {
+      if (!validPatchNums) {
+        return "";
+      } else if (validPatchNums.length === 1) {
+        return 'Showing jobs from patch set ' + validPatchNums[0] + ', ';
+      } else {
+        return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) + '-' + Math.max(...validPatchNums) + ', ';
+      }
+    },
+
     _getBuilder: function(build) {
       for (let i = 0; i < build.tags.length; i++) {
         if (build.tags[i].startsWith(BUILDER_TAG_PREFIX)) {
@@ -272,9 +282,6 @@
     _getBuildRunClass: function(build) {
       if (build.status === BuildStatus.STARTED) {
         return 'started';
-      }
-      if (build.status === BuildStatus.SCHEDULED) {
-        return 'scheduled';
       }
       if (build.status === BuildStatus.COMPLETED) {
         if (build.result === BuildResult.SUCCESS) {

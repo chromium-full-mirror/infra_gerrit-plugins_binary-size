@@ -50,9 +50,8 @@ bazel build plugins/buildbucket && \
 ### To use with the polygerrit-ui server against live data
 
 ```
-mkdir -p polygerrit-ui/app/plugins/buildbucket
-ln -s /path/to/buildbucket-plugin/src/main/resources/static polygerrit-ui/app/plugins/buildbucket/static
-./polygerrit-ui/run-server.sh -host chromium-review.googlesource.com
+./polygerrit-ui/run-server.sh -host chromium-review.googlesource.com -plugins
+/path/to/buildbucket/src/main/resources/static
 ```
 
 You will also need to edit `_computeBuildTags` to use the constant hostname

@@ -21,7 +21,7 @@ found in the LICENSE file.
         justify-content: space-between;
         padding: .5em var(--default-hozizontal-margin, .5rem);
       }
-      .header .timestamp {
+      .header .update {
         color: #777;
       }
       .builds {
@@ -119,7 +119,12 @@ found in the LICENSE file.
             <gr-button link on-tap="_handleChooseTryJobsTap">Choose try jobs</gr-button>
           </span>
         </div>
-        <div class="timestamp">Last updated at [[_lastUpdate]]</div>
+        <span>
+          <div class="update">
+            [[_computePatchsetDescriptor(_validPatchNums)]]
+            Last updated at [[_lastUpdate]]
+          </div>
+        </span>
       </div>
       <section class="builds">
         <template is="dom-repeat" items="[[_buildResults]]" as="builder">
