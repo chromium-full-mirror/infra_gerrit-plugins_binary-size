@@ -5,25 +5,8 @@
   'use strict';
 
   const EMAIL_SCOPE = 'email';
-  const BUILDER_TAG_PREFIX = 'builder:';
   const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
-
-  let BuildStatus = {
-    COMPLETED: 'COMPLETED',
-    SCHEDULED: 'SCHEDULED',
-    STARTED: 'STARTED',
-  };
-
-  let BuildResult = {
-    CANCELED: 'CANCELED',
-    FAILURE: 'FAILURE',
-    SUCCESS: 'SUCCESS',
-  };
-
-  let BuildFailureReason = {
-    BUILD_FAILURE: 'BUILD_FAILURE',
-  };
 
   Polymer({
     is: 'cr-buildbucket-view',
@@ -144,8 +127,8 @@
       });
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       this._lastUpdate = new Date().toLocaleTimeString();
-      this._builds = this._groupByBuilderTag(builds);
-      this._expBuilds = this._groupByBuilderTag(experimentalBuilds);
+      this._builds = builds;
+      this._expBuilds = experimentalBuilds;
     },
 
     _handleVisibilityChange: function(e) {
@@ -161,32 +144,6 @@
         return;
       }
       this._refreshBuilds();
-    },
-
-    _groupByBuilderTag: function(builds) {
-      let result = [];
-      let builderTagToBuilds = {};
-      for (let i = 0; i < builds.length; i++) {
-        let build = builds[i];
-        for (let j = 0; j < build.tags.length; j++) {
-          let tag = build.tags[j];
-          if (tag.indexOf(BUILDER_TAG_PREFIX) === 0) {
-            builderTagToBuilds[tag] =
-                (builderTagToBuilds[tag] || []).concat([build]);
-            break;
-          }
-        }
-      }
-      for (let tag in builderTagToBuilds) {
-        // Build order is deterministic and results are always ordered
-        // newest-first.
-        builderTagToBuilds[tag].reverse();
-      }
-      let keys = Object.keys(builderTagToBuilds).sort();
-      for (let i = 0; i < keys.length; i++) {
-        result.push(builderTagToBuilds[keys[i]]);
-      }
-      return result;
     },
 
     _computeValidPatchNums: function(change, patchNum) {
@@ -271,48 +228,6 @@
       } else {
         return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) + '-' + Math.max(...validPatchNums) + ', ';
       }
-    },
-
-    _getBuilder: function(build) {
-      for (let i = 0; i < build.tags.length; i++) {
-        if (build.tags[i].startsWith(BUILDER_TAG_PREFIX)) {
-          return build.tags[i].substr(BUILDER_TAG_PREFIX.length);
-        }
-      }
-      return 'NO BUILDER TAG';
-    },
-
-    _getBuildRunClass: function(build) {
-      if (build.status === BuildStatus.STARTED) {
-        return 'started';
-      }
-      if (build.status === BuildStatus.COMPLETED) {
-        if (build.result === BuildResult.SUCCESS) {
-          return 'success';
-        }
-        if (build.result === BuildResult.FAILURE) {
-          if (build.failure_reason === BuildFailureReason.BUILD_FAILURE) {
-            return 'failure';
-          }
-          return 'infraFailure';
-        }
-        if (build.result === BuildResult.CANCELED) {
-          return 'canceled';
-        }
-      }
-      return '';
-    },
-
-    _getBuildIcon: function(build) {
-      let iconMap = {
-        'started': '\u29D6',
-        'success': '\u2713',
-        'failure': '\u2717',
-        'infraFailure': '\u26A0',
-        'canceled': '\u25BD',
-        '': ''
-      };
-      return iconMap[this._getBuildRunClass(build)];
-    },
+    }
   });
 })();

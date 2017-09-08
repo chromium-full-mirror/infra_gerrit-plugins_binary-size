@@ -3,6 +3,7 @@ Copyright 2016 The Chromium Authors. All rights reserved.
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
+<link rel="import" href="./cr-build-block.html">
 <link rel="import" href="./cr-buildbucket-client.html">
 <link rel="import" href="./cr-tryjob-picker.html">
 
@@ -23,85 +24,6 @@ found in the LICENSE file.
       }
       .header .update {
         color: #777;
-      }
-      .builds {
-        display: flex;
-        flex-wrap: wrap;
-        padding: .5em 0 0 .5em;
-      }
-      .builder {
-        border: 1px solid #ccc;
-        display: flex;
-        margin: 0 .5em .5em 0;
-      }
-      .build {
-        display: flex;
-        font-size: .9em;
-        margin-right: 1px;
-        max-width: 1.35em;
-        overflow: hidden;
-        padding: .45em 0em .45em 1.35em;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .build.scheduled {
-        background-color: #e0e0e0;
-      }
-      .build.started {
-        background-color: #ffeb3b;
-      }
-      .build.success {
-        background-color: #8bc34a;
-      }
-      .build.failure {
-        background-color: #f44336;
-        color: #fff;
-      }
-      .build.infraFailure,
-      .build.canceled {
-        background-color: #ba68c8;
-      }
-      .build:last-of-type {
-        margin-right: 0;
-        max-width: none;
-        padding: .45em 1.35em;
-      }
-      .buildRun {
-        text-decoration: none;
-        color: #000;
-      }
-      .buildRun.failure {
-        color: #fff;
-      }
-      .buildRun:hover {
-        text-decoration: underline;
-      }
-      .buildRun::before {
-        background-position: center;
-        background-repeat: no-repeat;
-        content: ' ';
-        display: block;
-        height: 1em;
-        width: 1em;
-        position: absolute;
-        margin-top: .25em;
-        margin-left: -1.2em;
-      }
-      .buildRun.started::before,
-      .buildRun.scheduled::before {
-        background-image: url('images/started.svg');
-      }
-      .buildRun.success::before {
-        background-image: url('images/success.svg');
-      }
-      .buildRun.failure::before {
-        background-image: url('images/failure.svg');
-      }
-      .buildRun.infraFailure::before {
-        background-image: url('images/infraFailure.svg');
-      }
-      .buildRun.canceled::before {
-        background-image: url('images/canceled.svg');
       }
     </style>
     <div hidden$="[[_loading]]">
@@ -127,32 +49,10 @@ found in the LICENSE file.
         </span>
       </div>
       <section class="builds">
-        <template is="dom-repeat" items="[[_builds]]" as="builder">
-          <div class="builder">
-            <template is="dom-repeat" items="[[builder]]" as="build">
-              <div class$="build [[_getBuildRunClass(build)]]">
-                <a class$="buildRun [[_getBuildRunClass(build)]]"
-                   aria-label$="[[_getBuilder(build)]] [[_getBuildRunClass(build)]]"
-                   href$="[[build.url]]" target="_blank">
-                  [[_getBuilder(build)]]</a>
-              </div>
-            </template>
-          </div>
-        </template>
+        <cr-build-block builds="[[_builds]]"></cr-build-block>
       </section>
       <section class="builds" hidden$="[[!_showExpBuilds]]">
-        <template is="dom-repeat" items="[[_expBuilds]]" as="builder">
-          <div class="builder">
-            <template is="dom-repeat" items="[[builder]]" as="build">
-              <div class$="build [[_getBuildRunClass(build)]]">
-                <a class$="buildRun [[_getBuildRunClass(build)]]"
-                   aria-label$="[[_getBuilder(build)]] [[_getBuildRunClass(build)]]"
-                   href$="[[build.url]]" target="_blank">
-                  [[_getBuilder(build)]]</a>
-              </div>
-            </template>
-          </div>
-        </template>
+        <cr-build-block builds="[[_expBuilds]]"></cr-build-block>
       </section>
     </div>
     <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>

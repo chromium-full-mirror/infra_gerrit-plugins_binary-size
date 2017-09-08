@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--
+Copyright 2017 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+<title>cr-buildbucket-view</title>
+
+<script src="./bower_components/webcomponentsjs/webcomponents-lite.min.js"></script>
+<script src="./bower_components/web-component-tester/browser.js"></script>
+
+<link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
+<link rel="import" href="../src/main/resources/static/cr-buildbucket-view.html">
+
+<test-fixture id="basic">
+  <template>
+    <cr-build-block></cr-build-block>
+  </template>
+</test-fixture>
+
+<script>
+  suite('cr-build-block basic tests', function() {
+    let element;
+    let sandbox;
+
+    setup(function() {
+      element = fixture('basic');
+      sandbox = sinon.sandbox.create();
+    });
+
+    teardown(function() {
+      sandbox.restore();
+    });
+
+    test('grouping', function() {
+      const BUILDS = [{
+        tags: ['builder:Infra Linux Trusty 64 Tester'],
+      }, {
+        tags: ['builder:Infra Linux Trusty 32 Tester'],
+      }];
+      let groups = element.groupBuilds(BUILDS);
+      assert.deepEqual(groups, [
+        {
+          key: 'Infra Linux Trusty 32 Tester',
+          builds: [BUILDS[1]],
+        },
+        {
+          key: 'Infra Linux Trusty 64 Tester',
+          builds: [BUILDS[0]],
+        }
+      ]);
+    });
+  });
+</script>

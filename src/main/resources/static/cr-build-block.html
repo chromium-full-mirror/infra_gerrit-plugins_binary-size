@@ -1,0 +1,106 @@
+<!--
+Copyright 2016 The Chromium Authors. All rights reserved.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<link rel="import" href="./cr-buildbucket-client.html">
+<link rel="import" href="./cr-tryjob-picker.html">
+
+<dom-module id="cr-build-block">
+  <template>
+    <style>
+      :host {
+        display: flex;
+        flex-wrap: wrap;
+        padding: .5em 0 0 .5em;
+      }
+      .group {
+        border: 1px solid #ccc;
+        display: flex;
+        margin: 0 .5em .5em 0;
+      }
+      .build {
+        display: flex;
+        font-size: .9em;
+        margin-right: 1px;
+        max-width: 1.35em;
+        overflow: hidden;
+        padding: .45em 0em .45em 1.35em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .build.scheduled {
+        background-color: #e0e0e0;
+      }
+      .build.started {
+        background-color: #ffeb3b;
+      }
+      .build.success {
+        background-color: #8bc34a;
+      }
+      .build.failure {
+        background-color: #f44336;
+        color: #fff;
+      }
+      .build.infra-failure,
+      .build.canceled {
+        background-color: #ba68c8;
+      }
+      .build:last-of-type {
+        margin-right: 0;
+        max-width: none;
+        padding: .45em 1.35em;
+      }
+      .buildRun {
+        text-decoration: none;
+        color: #000;
+      }
+      .buildRun.failure {
+        color: #fff;
+      }
+      .buildRun:hover {
+        text-decoration: underline;
+      }
+      .buildRun::before {
+        background-position: center;
+        background-repeat: no-repeat;
+        content: ' ';
+        display: block;
+        height: 1em;
+        width: 1em;
+        position: absolute;
+        margin-top: .25em;
+        margin-left: -1.2em;
+      }
+      .buildRun.started::before,
+      .buildRun.scheduled::before {
+        background-image: url('images/started.svg');
+      }
+      .buildRun.success::before {
+        background-image: url('images/success.svg');
+      }
+      .buildRun.failure::before {
+        background-image: url('images/failure.svg');
+      }
+      .buildRun.infra-failure::before {
+        background-image: url('images/infra-failure.svg');
+      }
+      .buildRun.canceled::before {
+        background-image: url('images/canceled.svg');
+      }
+    </style>
+    <template is="dom-repeat" items="[[groupBuilds(builds)]]" as="group">
+      <div class="group">
+        <template is="dom-repeat" items="[[group.builds]]" as="build">
+          <div class$="build [[_getBuildRunClass(build)]]">
+            <a class$="buildRun [[_getBuildRunClass(build)]]"
+               aria-label$="[[group.key]] [[_getBuildRunClass(build)]]"
+               href$="[[build.url]]" target="_blank">
+              [[group.key]]</a>
+          </div>
+        </template>
+      </div>
+    </template>
+  </template>
+  <script src="cr-build-block.js"></script>
+</dom-module>
