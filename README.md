@@ -54,9 +54,6 @@ bazel build plugins/buildbucket && \
 /path/to/buildbucket/src/main/resources/static
 ```
 
-You will also need to edit `_computeBuildTags` to use the constant hostname
-`chromium-review.googlesource.com` instead of `window.location.hostname`.
-
 ### Testing
 
 ```
