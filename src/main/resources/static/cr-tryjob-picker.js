@@ -82,6 +82,9 @@
     },
 
     _computeBuildSetTag: function(config, changeNum, patchNum) {
+      if (!config) {
+        return '';
+      }
       return 'buildset:patch/gerrit/' + config.gerritHost + '/' +
           changeNum + '/' + patchNum;
     },

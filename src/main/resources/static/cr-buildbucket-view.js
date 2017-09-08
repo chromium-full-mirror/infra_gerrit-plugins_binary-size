@@ -223,6 +223,9 @@
     },
 
     _computeBuildTags: function(config, changeNum, validPatchNums) {
+      if (!config) {
+        return [];
+      }
       return validPatchNums.map((patchNum) => {
         return 'buildset:patch/gerrit/' + config.gerritHost + '/' +
             changeNum + '/' + patchNum;
@@ -247,7 +250,7 @@
     },
 
     _computeChooseTryJobsHidden(buckets, loggedIn) {
-      return buckets.length === 0 || !loggedIn;
+      return buckets == null || buckets.length === 0 || !loggedIn;
     },
 
     _handleChooseTryJobsTap: function(e) {
