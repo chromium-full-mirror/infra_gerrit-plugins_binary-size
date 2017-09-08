@@ -65,7 +65,7 @@
       });
     },
 
-    getBuildResults: function(buildTags) {
+    getBuilds: function(buildTags) {
       let buildFields = [
         'failure_reason',
         'id',

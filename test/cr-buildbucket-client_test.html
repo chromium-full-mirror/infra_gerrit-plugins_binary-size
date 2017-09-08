@@ -132,7 +132,7 @@ found in the LICENSE file.
       sandbox.stub(element, '_fetchWithTags', (_, i) => Promise.resolve({
         builds: ['build_' + i],
       }));
-      element.getBuildResults(['tag1', 'tag2']).then((builds) => {
+      element.getBuilds(['tag1', 'tag2']).then((builds) => {
         assert.deepEqual(builds, ['build_tag1', 'build_tag2']);
         done();
       });

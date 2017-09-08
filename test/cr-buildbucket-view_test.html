@@ -43,10 +43,10 @@ found in the LICENSE file.
 
     test('exponential backoff', function(done) {
       sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
-      sandbox.stub(element.$.client, 'getBuildResults',
+      sandbox.stub(element.$.client, 'getBuilds',
           () => Promise.reject('nope'));
       let timeoutMs = element._updateIntervalMs;
-      element._refreshBuildResults().catch(() => {
+      element._refreshBuilds().catch(() => {
         assert.isTrue(element._updateIntervalMs > 2 * timeoutMs);
         done();
       });
@@ -61,12 +61,12 @@ found in the LICENSE file.
         parameters_json: '{\"properties\": {\"category\": \"cq_experimental\"}}'
       }];
       element._updateBuilds(BUILDS);
-      assert.equal(element._buildResults.length, 1);
-      assert.equal(element._expBuildResults.length, 1);
-      assert.equal(element._buildResults[0].length, 1);
-      assert.equal(element._expBuildResults[0].length, 1);
-      assert.deepEqual(element._buildResults[0][0], BUILDS[0]);
-      assert.deepEqual(element._expBuildResults[0][0], BUILDS[1]);
+      assert.equal(element._builds.length, 1);
+      assert.equal(element._expBuilds.length, 1);
+      assert.equal(element._builds[0].length, 1);
+      assert.equal(element._expBuilds[0].length, 1);
+      assert.deepEqual(element._builds[0][0], BUILDS[0]);
+      assert.deepEqual(element._expBuilds[0][0], BUILDS[1]);
     });
 
     test('valid patch numbers', function() {

@@ -39,10 +39,10 @@
         type: Array,
         computed: '_computeValidPatchNums(change, revision._number)',
       },
-      _buildResults: Array,
+      _builds: Array,
       _pluginConfig: Object,
       _email: String,
-      _expBuildResults: {
+      _expBuilds: {
         type: Array,
         value: function() { return []; },
       },
@@ -86,8 +86,8 @@
       // Because a reference to this element is maintained in buildbucket.js,
       // these properties should be cleared so that stale builds from other
       // changes are not shown while the new element is reloaded.
-      this._buildResults = [];
-      this._expBuildResults = [];
+      this._builds = [];
+      this._expBuilds = [];
     },
 
     reload: function() {
@@ -100,7 +100,7 @@
       return this.$.client.getConfig(project, pluginName).then((config) => {
           this._pluginConfig = config;
         }).then(() => {
-          this._refreshBuildResults().then(() => { this._loading = false; });
+          this._refreshBuilds().then(() => { this._loading = false; });
         });
     },
 
@@ -108,9 +108,9 @@
       this._loggedIn = !!e.detail.loggedIn;
     },
 
-    _refreshBuildResults: function() {
+    _refreshBuilds: function() {
       return this.$.client.getOAuthToken().then(() => {
-        return this.$.client.getBuildResults(this._buildTags).then(
+        return this.$.client.getBuilds(this._buildTags).then(
             (allBuilds) => {
               this._updateBuilds(allBuilds);
             }).catch((err) => {
@@ -144,13 +144,13 @@
       });
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       this._lastUpdate = new Date().toLocaleTimeString();
-      this._buildResults = this._groupByBuilderTag(builds);
-      this._expBuildResults = this._groupByBuilderTag(experimentalBuilds);
+      this._builds = this._groupByBuilderTag(builds);
+      this._expBuilds = this._groupByBuilderTag(experimentalBuilds);
     },
 
     _handleVisibilityChange: function(e) {
       if (!document.hidden && this._needsUpdate) {
-        this._refreshBuildResults();
+        this._refreshBuilds();
         this._needsUpdate = false;
       }
     },
@@ -160,7 +160,7 @@
         this._needsUpdate = true;
         return;
       }
-      this._refreshBuildResults();
+      this._refreshBuilds();
     },
 
     _groupByBuilderTag: function(builds) {
@@ -232,12 +232,12 @@
       });
     },
 
-    _computeTitleText: function(buildResults) {
-      return (buildResults.length === 0 ? 'No ' : '') + 'Tryjobs';
+    _computeTitleText: function(builds) {
+      return (builds.length === 0 ? 'No ' : '') + 'Tryjobs';
     },
 
-    _computeExpBuildsButtonHidden: function(expBuildResults) {
-      return !expBuildResults || expBuildResults.length === 0;
+    _computeExpBuildsButtonHidden: function(expBuilds) {
+      return !expBuilds || expBuilds.length === 0;
     },
 
     _computeExpBuildsButtonText: function(showExpBuilds) {
