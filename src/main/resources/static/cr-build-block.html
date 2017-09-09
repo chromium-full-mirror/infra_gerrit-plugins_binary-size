@@ -29,39 +29,19 @@ found in the LICENSE file.
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .build.scheduled {
-        background-color: #e0e0e0;
-      }
-      .build.started {
-        background-color: #ffeb3b;
-      }
-      .build.success {
-        background-color: #8bc34a;
-      }
-      .build.failure {
-        background-color: #f44336;
-        color: #fff;
-      }
-      .build.infra-failure,
-      .build.canceled {
-        background-color: #ba68c8;
-      }
       .build:last-of-type {
         margin-right: 0;
         max-width: none;
         padding: .45em 1.35em;
       }
-      .buildRun {
+      .build .title {
         text-decoration: none;
         color: #000;
       }
-      .buildRun.failure {
-        color: #fff;
-      }
-      .buildRun:hover {
+      .build .title:hover {
         text-decoration: underline;
       }
-      .buildRun::before {
+      .build .title::before {
         background-position: center;
         background-repeat: no-repeat;
         content: ' ';
@@ -72,29 +52,57 @@ found in the LICENSE file.
         margin-top: .25em;
         margin-left: -1.2em;
       }
-      .buildRun.started::before,
-      .buildRun.scheduled::before {
+
+      /* Scheduled, Started */
+      .build.scheduled {
+        background-color: #e0e0e0;
+      }
+      .build.started {
+        background-color: #ffeb3b;
+      }
+      .build.started .title::before,
+      .build.scheduled .title::before {
         background-image: url('images/started.svg');
       }
-      .buildRun.success::before {
+
+      /* Success */
+      .build.success {
+        background-color: #8bc34a;
+      }
+      .build.success .title::before {
         background-image: url('images/success.svg');
       }
-      .buildRun.failure::before {
+
+      /* Failure */
+      .build.failure {
+        background-color: #f44336;
+        color: #fff;
+      }
+      .build.failure .title {
+        color: #fff;
+      }
+      .build.failure .title::before {
         background-image: url('images/failure.svg');
       }
-      .buildRun.infra-failure::before {
+
+      /* Infra failure, Canceled */
+      .build.infra-failure,
+      .build.canceled {
+        background-color: #ba68c8;
+      }
+      .build.infra-failure .title::before {
         background-image: url('images/infra-failure.svg');
       }
-      .buildRun.canceled::before {
+      .build.canceled .title::before {
         background-image: url('images/canceled.svg');
       }
     </style>
     <template is="dom-repeat" items="[[groupBuilds(builds)]]" as="group">
       <div class="group">
         <template is="dom-repeat" items="[[group.builds]]" as="build">
-          <div class$="build [[_getBuildRunClass(build)]]">
-            <a class$="buildRun [[_getBuildRunClass(build)]]"
-               aria-label$="[[group.key]] [[_getBuildRunClass(build)]]"
+          <div class$="build [[_getBuildClass(build)]]">
+            <a class="title"
+               aria-label$="[[group.key]] [[_getBuildClass(build)]]"
                href$="[[build.url]]" target="_blank">
               [[group.key]]</a>
           </div>

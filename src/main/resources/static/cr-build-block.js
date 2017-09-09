@@ -59,7 +59,7 @@
       return Object.keys(map).sort().map(k => map[k]);
     },
 
-    _getBuildRunClass: function(build) {
+    _getBuildClass: function(build) {
       switch (build.status) {
         case BuildStatus.SCHEDULED:
           return 'scheduled';
