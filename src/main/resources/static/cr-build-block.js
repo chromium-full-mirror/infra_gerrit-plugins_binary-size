@@ -61,6 +61,9 @@
 
     _getBuildRunClass: function(build) {
       switch (build.status) {
+        case BuildStatus.SCHEDULED:
+          return 'scheduled';
+
         case BuildStatus.STARTED:
           return 'started';
 
