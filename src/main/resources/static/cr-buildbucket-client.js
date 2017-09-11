@@ -67,6 +67,7 @@
 
     getBuilds: function(buildTags) {
       let buildFields = [
+        'bucket',
         'failure_reason',
         'id',
         'parameters_json',

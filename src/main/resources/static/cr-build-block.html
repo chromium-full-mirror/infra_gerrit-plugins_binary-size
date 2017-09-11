@@ -53,6 +53,18 @@ found in the LICENSE file.
         margin-left: -1.2em;
       }
 
+      .luci-chip {
+        border: #777 1px solid;
+        margin-right: .45em;
+        padding: 0 .2em;
+        background: lightblue;
+        color: black;
+        text-decoration: none;
+      }
+      .luci-chip:hover {
+        background: #58c5e8; /* like lightblue, but darker */
+      }
+
       /* Scheduled, Started */
       .build.scheduled {
         background-color: #e0e0e0;
@@ -97,14 +109,19 @@ found in the LICENSE file.
         background-image: url('images/canceled.svg');
       }
     </style>
-    <template is="dom-repeat" items="[[groupBuilds(builds)]]" as="group">
+    <template is="dom-repeat" items="[[groupBuilds(builds, groupLuci)]]" as="group">
       <div class="group">
         <template is="dom-repeat" items="[[group.builds]]" as="build">
           <div class$="build [[_getBuildClass(build)]]">
             <a class="title"
-               aria-label$="[[group.key]] [[_getBuildClass(build)]]"
+               aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
                href$="[[build.url]]" target="_blank">
-              [[group.key]]</a>
+              [[group.builder]]</a>
+            <a hidden$="[[!group.isLuci]]"
+               class="luci-chip"
+               title="This build is powered by LUCI, not Buildbot. Click for more info."
+               href="https://chromium.googlesource.com/infra/infra/+/master/doc/users/services/about_luci.md"
+               >LUCI</a>
           </div>
         </template>
       </div>

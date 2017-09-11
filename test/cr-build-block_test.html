@@ -33,21 +33,54 @@ found in the LICENSE file.
       sandbox.restore();
     });
 
-    test('grouping', function() {
-      const BUILDS = [{
-        tags: ['builder:Infra Linux Trusty 64 Tester'],
-      }, {
+    const BUILDS = [
+      {
+        bucket: 'master.tryserver.chromium.linux',
         tags: ['builder:Infra Linux Trusty 32 Tester'],
-      }];
+      },
+      {
+        bucket: 'luci.chromium.try',
+        tags: ['builder:Infra Linux Trusty 32 Tester'],
+      },
+      {
+        bucket: 'master.tryserver.chromium.linux',
+        tags: ['builder:Infra Linux Trusty 64 Tester'],
+      }
+    ];
+
+    test('grouping without LUCI', function() {
       let groups = element.groupBuilds(BUILDS);
       assert.deepEqual(groups, [
         {
-          key: 'Infra Linux Trusty 32 Tester',
+          builder: 'Infra Linux Trusty 32 Tester',
+          isLuci: null,
+          builds: [BUILDS[0], BUILDS[1]],
+        },
+        {
+          builder: 'Infra Linux Trusty 64 Tester',
+          isLuci: null,
+          builds: [BUILDS[2]],
+        }
+      ]);
+    });
+
+    test('grouping with LUCI', function() {
+      let groups = element.groupBuilds(BUILDS, true);
+      assert.deepEqual(groups, [
+        {
+          builder: 'Infra Linux Trusty 32 Tester',
+          isLuci: false,
+          builds: [BUILDS[0]],
+        },
+        {
+          builder: 'Infra Linux Trusty 32 Tester',
+          isLuci: true,
           builds: [BUILDS[1]],
         },
         {
-          key: 'Infra Linux Trusty 64 Tester',
-          builds: [BUILDS[0]],
+          builder: 'Infra Linux Trusty 64 Tester',
+          isLuci: false,
+          builds: [BUILDS[2]],
         }
       ]);
     });

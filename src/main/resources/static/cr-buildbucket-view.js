@@ -210,6 +210,11 @@
       return buckets == null || buckets.length === 0 || !loggedIn;
     },
 
+    _computeGroupLuci: function(buckets) {
+      // Show the LUCI chip only if there are non-luci buckets.
+      return buckets.some(b => !b.name.startsWith('luci.'));
+    },
+
     _handleChooseTryJobsTap: function(e) {
       e.preventDefault();
       this.$.tryJobsPicker.open();

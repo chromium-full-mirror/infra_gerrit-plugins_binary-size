@@ -49,10 +49,14 @@ found in the LICENSE file.
         </span>
       </div>
       <section class="builds">
-        <cr-build-block builds="[[_builds]]"></cr-build-block>
+        <cr-build-block builds="[[_builds]]"
+                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
+        </cr-build-block>
       </section>
       <section class="builds" hidden$="[[!_showExpBuilds]]">
-        <cr-build-block builds="[[_expBuilds]]"></cr-build-block>
+        <cr-build-block builds="[[_expBuilds]]"
+                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
+        </cr-build-block>
       </section>
     </div>
     <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>

@@ -26,37 +26,73 @@
     properties: {
       builds: {
         type: Array
-      }
+      },
+      /**
+       * if true, group LUCI builds separately from non-LUCI builds.
+       * LUCI build groups are indicated by a "LUCI" chip.
+       */
+      groupLuci: {
+        type: Boolean,
+        value: false
+      },
     },
 
-    groupBuilds: function(builds) {
-      const BUILDER_TAG_PREFIX = 'builder:';
-      let map = {};
-      builds.forEach(build => {
-        let key = null;
-        for (let i = 0; i < build.tags.length; i++) {
-          let tag = build.tags[i];
-          if (tag.indexOf(BUILDER_TAG_PREFIX) === 0) {
-            let builder = tag.slice(BUILDER_TAG_PREFIX.length);
-            // TODO(nodir): group by bucket too.
-            key = builder;
-            break;
-          }
+    getBuilder: function(build) {
+      const TAG_PREFIX = 'builder:';
+      for (let i = 0; i < build.tags.length; i++) {
+        let tag = build.tags[i];
+        if (tag.startsWith(TAG_PREFIX)) {
+          return tag.slice(TAG_PREFIX.length);
         }
+      }
+      return null;
+    },
 
-        if (!key) {
+    /**
+     * Group builds for display.
+     *
+     * @param {!Array<!Build>} builds an Array of Buildbucket Build objects.
+     *    Schema:
+     *    https://chromium.googlesource.com/infra/infra/+/master/appengine/cr-buildbucket/doc/index.md#Build
+     * @param {?boolean} groupLuci if true, group LUCI builds separately from
+     *    non-LUCI builds.
+     * @return {!Array<{builder: string,
+     *                  isLuci: ?boolean,
+     *                  builds: !Array<!Build>}>}
+     *    Returns a list of groups. If groupLuci is true, isLuci indicates
+     *    whether builds are LUCI builds. Otherwise, isLuci is null.
+     *
+     * The group key is (builder, isLuci) tuple,
+     * Caution: this means that if there are multiple builds in the same
+     * builder, but different buckets that are both LUCI or non-LUCI, they will
+     * be grouped together.
+     * It is not a problem in practice.
+     */
+    groupBuilds: function(builds, groupLuci) {
+      let groups = {};
+      builds.forEach(build => {
+        let builder = this.getBuilder(build);
+        if (!builder) {
+          // Ignore the build. We cannot display it.
           return;
         }
-
-        let group = map[key];
+        let isLuci = null;
+        if (groupLuci) {
+          isLuci = build.bucket.startsWith('luci.');
+        }
+        let key = builder + ':' + isLuci;
+        let group = groups[key];
         if (!group) {
-          group = { key: key, builds: [] };
-          map[key] = group;
+          group = {
+            builder: builder,
+            isLuci: isLuci,
+            builds: []
+          };
+          groups[key] = group;
         }
         group.builds.push(build);
       });
-
-      return Object.keys(map).sort().map(k => map[k]);
+      return Object.keys(groups).sort().map(k => groups[k]);
     },
 
     _getBuildClass: function(build) {
@@ -93,6 +129,6 @@
         '': ''
       };
       return iconMap[this._getBuildRunClass(build)];
-    },
+    }
   });
 })();
