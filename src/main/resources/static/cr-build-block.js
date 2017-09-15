@@ -72,6 +72,11 @@
       if (!builds || builds.length == 0) {
         return [];
       }
+
+      // Build order is deterministic and results are always ordered
+      // newest-to-oldest. Reverse the order.
+      builds.reverse();
+
       let groups = {};
       builds.forEach(build => {
         let builder = this.getBuilder(build);
@@ -96,11 +101,7 @@
         group.builds.push(build);
       });
 
-      var groupList = Object.keys(groups).sort().map(k => groups[k]);
-      // Build order is deterministic and results are always ordered
-      // newest-to-oldest. Reverse the order.
-      groupList.forEach(g => g.builds.reverse())
-      return groupList;
+      return Object.keys(groups).sort().map(k => groups[k]);
     },
 
     _getBuildClass: function(build) {
