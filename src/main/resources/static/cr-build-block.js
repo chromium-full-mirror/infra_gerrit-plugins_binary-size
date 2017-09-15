@@ -69,6 +69,9 @@
      * It is not a problem in practice.
      */
     groupBuilds: function(builds, groupLuci) {
+      if (!builds || builds.length == 0) {
+        return [];
+      }
       let groups = {};
       builds.forEach(build => {
         let builder = this.getBuilder(build);
@@ -92,7 +95,12 @@
         }
         group.builds.push(build);
       });
-      return Object.keys(groups).sort().map(k => groups[k]);
+
+      var groupList = Object.keys(groups).sort().map(k => groups[k]);
+      // Build order is deterministic and results are always ordered
+      // newest-to-oldest. Reverse the order.
+      groupList.forEach(g => g.builds.reverse())
+      return groupList;
     },
 
     _getBuildClass: function(build) {
