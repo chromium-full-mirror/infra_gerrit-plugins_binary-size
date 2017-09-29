@@ -157,7 +157,7 @@
       this.disabled = false;
 
       resp.json().then((obj) => {
-        if (!resp.ok) {
+        if (obj.error) {
           let message = obj.error.message || 'error code: ' + obj.error.code;
           alert('There was a problem scheduling your build: ' + message);
           return;
