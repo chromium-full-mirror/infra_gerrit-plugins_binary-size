@@ -75,6 +75,7 @@
 
       // Build order is deterministic and results are always ordered
       // newest-to-oldest. Reverse the order.
+      builds = builds.slice();
       builds.reverse();
 
       let groups = {};
