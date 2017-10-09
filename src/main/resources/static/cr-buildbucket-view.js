@@ -24,7 +24,6 @@
       },
       _builds: Array,
       _pluginConfig: Object,
-      _email: String,
       _expBuilds: {
         type: Array,
         value: function() { return []; },
