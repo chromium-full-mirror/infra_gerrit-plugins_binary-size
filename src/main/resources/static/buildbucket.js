@@ -4,68 +4,71 @@
 (function(window) {
   'use strict';
 
-  var BASE_URL = 'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1';
-  var ELEMENT = '/static/cr-buildbucket-view.html';
+  const BASE_URL = 'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1';
+  const ELEMENT = '/static/cr-buildbucket-view.html';
 
-  function BuildBucketPlugin(gerritPlugin) {
-    this._gerritPlugin = gerritPlugin;
+  class BuildBucketPlugin {
+
+    constructor(gerritPlugin) {
+      this._gerritPlugin = gerritPlugin;
+      this._element = null;
+    }
+
+    addEventListeners() {
+      this._gerritPlugin.on('showchange', this.handleShowChange.bind(this));
+    }
+
+    loadElement() {
+      return new Promise((resolve, reject) => {
+        Polymer.Base.importHref(
+            this._gerritPlugin.url(ELEMENT), resolve, reject);
+      });
+    }
+
+    handleShowChange(change, revision) {
+      this.loadElement().then(() => {
+        if (!this._element) {
+          this._element = this.createElement();
+        }
+        this.configureElement(change, revision);
+        this.appendElementToPage();
+        this._element.reload();
+      }).catch(err => {
+        console.error('Could not load buildbucket element', err);
+      });
+    }
+
+    createElement() {
+      const el = document.createElement('cr-buildbucket-view');
+      el.pluginContext = this._gerritPlugin;
+      el.baseUrl = BASE_URL;
+      return el;
+    }
+
+    configureElement(change, revision) {
+      this._element.change = change;
+      this._element.revision = revision;
+    }
+
+    appendElementToPage() {
+      const appEl = Polymer.dom(document).querySelector('gr-app');
+      const changeView =
+          Polymer.dom(appEl.root).querySelector('gr-change-view');
+      const messageList =
+          Polymer.dom(changeView.root).querySelector('gr-messages-list');
+      Polymer.dom(messageList.parentNode).insertBefore(this._element,
+          messageList);
+    }
   }
-
-  BuildBucketPlugin.prototype._element = null;
-
-  BuildBucketPlugin.prototype.addEventListeners = function() {
-    this._gerritPlugin.on('showchange', this.handleShowChange.bind(this));
-  };
-
-  BuildBucketPlugin.prototype.loadElement = function() {
-    return new Promise(function(resolve, reject) {
-      Polymer.Base.importHref(this._gerritPlugin.url(ELEMENT), resolve, reject);
-    }.bind(this));
-  };
-
-  BuildBucketPlugin.prototype.handleShowChange = function(change, revision) {
-    this.loadElement().then(function() {
-      if (!this._element) {
-        this._element = this.createElement();
-      }
-      this.configureElement(change, revision);
-      this.appendElementToPage();
-      this._element.reload();
-    }.bind(this)).catch(function(err) {
-      console.error('Could not load buildbucket element', err);
-    });
-  };
-
-  BuildBucketPlugin.prototype.createElement = function() {
-    var el = document.createElement('cr-buildbucket-view');
-    el.pluginContext = this._gerritPlugin;
-    el.baseUrl = BASE_URL;
-    return el;
-  };
-
-  BuildBucketPlugin.prototype.configureElement = function(change, revision) {
-    this._element.change = change;
-    this._element.revision = revision;
-  };
-
-  BuildBucketPlugin.prototype.appendElementToPage = function() {
-    var appEl = Polymer.dom(document).querySelector('gr-app');
-    var changeView = Polymer.dom(appEl.root).querySelector('gr-change-view');
-    var messageList =
-        Polymer.dom(changeView.root).querySelector('gr-messages-list');
-    Polymer.dom(messageList.parentNode).insertBefore(this._element,
-        messageList);
-  };
 
   // Gerrit may not be defined (say, in a test environment).
   if (window.Gerrit) {
-    Gerrit.install(function(self) {
+    Gerrit.install(self => {
       // Currently only supported in PolyGerrit.
       if (!window.Polymer) { return; }
 
-      var plugin = new BuildBucketPlugin(self);
+      const plugin = new BuildBucketPlugin(self);
       plugin.addEventListeners();
-
     }, '0.1');
   }
 
