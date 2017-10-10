@@ -57,7 +57,9 @@
       let opts = {credentials: 'same-origin'};
       return fetch(configURL, opts).then((response) => {
         if (!response.ok) {
-          console.error(response.statusText);
+          console.error(
+              'Failed to fetch project config at', configURL,
+              '- got status text:', response.statusText);
           return {};
         }
 
@@ -113,7 +115,9 @@
       let opts = {headers: headers};
       return fetch(url, opts).then((response) => {
         if (!response.ok) {
-          console.error(response.statusText);
+          console.error(
+              'Failed to fetch build tag at', url,
+              '- got status text:', response.statusText);
           if (response.body && response.body.then) {
             return response.body.then((text) => {
               return Promise.reject(text);
@@ -176,7 +180,9 @@
       };
       return fetch(authConfigURL, opts).then((response) => {
         if (!response.ok) {
-          console.error(response.statusText);
+          console.error(
+              'Failed to fetch auth config at', authConfigUrl,
+              '- got status text:', response.statusText);
           if (response.body && response.body.then) {
             return response.body.then((text) => {
               return Promise.reject(text);
