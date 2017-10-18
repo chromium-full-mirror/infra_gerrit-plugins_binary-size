@@ -11,42 +11,62 @@ found in the LICENSE file.
   <template>
     <style>
       :host {
-        border: 1px solid #ddd;
+        border-top: 1px solid #ddd;
         display: block;
-        margin: 1em var(--default-hozizontal-margin, 1rem);
+        margin: 1em 0;
+      }
+      .container {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
       }
       .header {
-        background-color: #f6f6f6;
-        border-bottom: 1px solid #ebebeb;
-        display: flex;
+        background-color: #fafafa;
+        border-bottom: 1px solid #ddd;
         justify-content: space-between;
-        padding: .5em var(--default-hozizontal-margin, .5rem);
+        min-height: 3.2em;
+        padding: .5em var(--default-hozizontal-margin, 1rem);
+      }
+      .header .label {
+        font: inherit;
+        font-family: var(--font-family-bold);
+        font-size: 1.17em;
+        margin-right: 1em;
+      }
+      .header .separator {
+        background-color: rgba(0, 0, 0, .3);
+        height: 1.5em;
+        margin: 0 .6em;
+        width: 1px;
+        border: 0;
+      }
+      .header .separator.transparent {
+        background-color: transparent;
       }
       .header .update {
-        color: #777;
+        color: rgba(0, 0, 0, .7);
       }
     </style>
     <div hidden$="[[_loading]]">
-      <div class="header">
-        <div class="title">
-          <span>[[_computeTitleText(_builds)]]</span>
-          <span hidden$="[[_computeExpBuildsButtonHidden(_expBuilds)]]">
-            <span tabindex="-1">/</span>
-            <gr-button link on-tap="_toggleExpBuilds">
-              [[_computeExpBuildsButtonText(_showExpBuilds)]]
-            </gr-button>
-          </span>
-          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _loggedIn)]]">
-            <span tabindex="-1">/</span>
-            <gr-button link on-tap="_handleChooseTryJobsTap">Choose tryjobs</gr-button>
-          </span>
-        </div>
-        <span>
+      <div class="header container">
+        <div class="container">
+          <h3 class="label">[[_computeTitleText(_builds)]]</h3>
           <div class="update">
             [[_computePatchsetDescriptor(_validPatchNums)]]
             Last updated at [[_lastUpdate]]
           </div>
-        </span>
+        </div>
+        <div class="container">
+          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _loggedIn)]]">
+            <gr-button link on-tap="_handleChooseTryJobsTap">Choose tryjobs</gr-button>
+          </span>
+          <span class="container" hidden$="[[_computeExpBuildsButtonHidden(_expBuilds)]]">
+            <span class="separator transparent"></span>
+            <gr-button link on-tap="_toggleExpBuilds">
+              [[_computeExpBuildsButtonText(_showExpBuilds)]]
+            </gr-button>
+          </span>
+        </div>
       </div>
       <section class="builds">
         <cr-build-block builds="[[_builds]]"
