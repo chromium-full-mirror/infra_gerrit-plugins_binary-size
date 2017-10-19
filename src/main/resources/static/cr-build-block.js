@@ -127,18 +127,6 @@
           }
       }
       return '';
-    },
-
-    _getBuildIcon: function(build) {
-      let iconMap = {
-        'started': '\u29D6',
-        'success': '\u2713',
-        'failure': '\u2717',
-        'infra-failure': '\u26A0',
-        'canceled': '\u25BD',
-        '': ''
-      };
-      return iconMap[this._getBuildRunClass(build)];
     }
   });
 })();
