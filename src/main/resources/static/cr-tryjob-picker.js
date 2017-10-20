@@ -21,7 +21,7 @@
       _filter: {
         type: String,
         value: '',
-        observer: '_filterChanged'
+        observer: '_filterChanged',
       },
       _matchesFilter: Function,  // string => boolean
       _filterClass: String,
@@ -33,11 +33,11 @@
       },
       _selectedBuilds: {
         type: Object,
-        value: function() { return {__lastUpdated: 0}; },
+        value() { return {__lastUpdated: 0}; },
       },
     },
 
-    _filterChanged: function(newValue) {
+    _filterChanged(newValue) {
       try {
         const exp = new RegExp(newValue, 'i');
         this._matchesFilter = s => exp.test(s);
@@ -49,20 +49,20 @@
       }
     },
 
-    _computeBucketFilterFn: function(builderPredicate) {
+    _computeBucketFilterFn(builderPredicate) {
       return bucket => bucket.builders.some(builderPredicate);
     },
 
-    _computeAddButtonDisabled: function(changeRecord, disabled) {
+    _computeAddButtonDisabled(changeRecord, disabled) {
       return disabled ||
           (changeRecord && Object.keys(changeRecord.base || {}).length === 1);
     },
 
-    _builderKey: function(bucket, builder) {
+    _builderKey(bucket, builder) {
       return bucket + ':' + builder;
     },
 
-    _computeChecked: function(bucket, builder) {
+    _computeChecked(bucket, builder) {
       return !!this._selectedBuilds[this._builderKey(bucket, builder)];
     },
 
@@ -71,13 +71,13 @@
      *
      * @param {Event} e A checkbox change event.
      */
-    _handleCheckboxChange: function(e) {
-      let el = e.target;
-      let bucket = el.getAttribute('data-bucket');
-      let builder = el.value;
+    _handleCheckboxChange(e) {
+      const el = e.target;
+      const bucket = el.getAttribute('data-bucket');
+      const builder = el.value;
       if (el.checked) {
         this._selectedBuilds[this._builderKey(bucket, builder)] =
-            {bucket: bucket, builder: builder};
+              {bucket, builder};
       } else {
         delete this._selectedBuilds[this._builderKey(bucket, builder)];
       }
@@ -87,7 +87,7 @@
       this.set(['_selectedBuilds', '__lastUpdated'], Date.now());
     },
 
-    _computeBuildSetTag: function(config, changeNum, patchNum) {
+    _computeBuildSetTag(config, changeNum, patchNum) {
       if (!config) {
         return '';
       }
@@ -100,7 +100,7 @@
      *
      * @return {string} A client operation ID string.
      */
-    _getClientOperationId: function() {
+    _getClientOperationId() {
       return 'opid:' + Date.now() + ':' + Math.random().toString(36);
     },
 
@@ -111,8 +111,8 @@
      * @param {string} builder Builder name.
      * @return {Object} The parameters object.
      */
-    _getParameters: function(bucket, builder) {
-      let parameters = {
+    _getParameters(bucket, builder) {
+      const parameters = {
         builder_name: builder,
         changes: [{
           author: {email: this.change.owner.email},
@@ -145,20 +145,20 @@
      * @param {string} opId Client operation ID for this request.
      * @return {Object} The request body to send to Buildbucket.
      */
-    _getTriggerPayload: function(selectedBuilds, opId) {
-      let payload = {builds: []};
+    _getTriggerPayload(selectedBuilds, opId) {
+      const payload = {builds: []};
 
       // This must be deterministic via sorting so that operation IDs are
       // consistently generated.
-      let keys = Object.keys(selectedBuilds).sort();
+      const keys = Object.keys(selectedBuilds).sort();
       for (let i = 0; i < keys.length; i++) {
-        let k = keys[i];
+        const k = keys[i];
         if (!selectedBuilds.hasOwnProperty(k) || k === '__lastUpdated') {
           continue;
         }
 
-        let val = selectedBuilds[k];
-        let tags = [
+        const val = selectedBuilds[k];
+        const tags = [
           this._buildSetTag,
           'user_agent:gerrit',
           'builder:' + val.builder,
@@ -166,11 +166,11 @@
         if (val.bucket.toLowerCase().indexOf('master.') === 0) {
           tags.push('master:' + val.bucket.toLowerCase());
         }
-        let parameters = this._getParameters(val.bucket, val.builder);
+        const parameters = this._getParameters(val.bucket, val.builder);
         payload.builds.push({
           client_operation_id: opId + ':' + val.bucket + ':' + val.builder,
           bucket: val.bucket,
-          tags: tags,
+          tags,
           parameters_json: JSON.stringify(parameters),
         });
       }
@@ -183,12 +183,12 @@
      *
      * @param {Response} resp The Response from the trigger request.
      */
-    _handleTriggerResponse: function(resp) {
+    _handleTriggerResponse(resp) {
       this.disabled = false;
 
       resp.json().then((obj) => {
         if (obj.error) {
-          let message = obj.error.message || 'error code: ' + obj.error.code;
+          const message = obj.error.message || 'error code: ' + obj.error.code;
           alert('There was a problem scheduling your build: ' + message);
           return;
         }
@@ -197,7 +197,7 @@
         // instructing them to retry. The client operation ID is not cleared to
         // prevent the successful builds from being triggered more than once.
         for (let i = 0; i < obj.results.length; i++) {
-          let r = obj.results[i];
+          const r = obj.results[i];
           if (r.error) {
             alert('There was a problem scheduling your build(s): ' +
                 r.error.message + '. Please try again.');
@@ -217,13 +217,13 @@
      *
      * @param {Event} e A user tap event.
      */
-    _handleAddTap: function(e) {
+    _handleAddTap(e) {
       e.preventDefault();
       this.disabled = true;
       this._clientOperationId =
           this._clientOperationId || this._getClientOperationId();
       this.$.client.getOAuthToken().then(() => {
-        let payload = this._getTriggerPayload(this._selectedBuilds,
+        const payload = this._getTriggerPayload(this._selectedBuilds,
             this._clientOperationId);
         this.$.client.sendTriggerBuildRequest(payload).then(
             this._handleTriggerResponse.bind(this)).catch((err) => {
@@ -242,26 +242,26 @@
 
 
     /** Reset the state of the picker element. */
-    _reset: function() {
+    _reset() {
       this._clientOperationId = null;
       this._selectedBuilds = {__lastUpdated: 0};
       this._uncheckAllBoxes();
     },
 
     /** Uncheck all builder checkboxes. */
-    _uncheckAllBoxes: function() {
+    _uncheckAllBoxes() {
       // Programmatically changing the checked attribute does not trigger a
       // change event, which means that binding the value to _selectedBuilds
       // won't actually cause the checkbox to be unchecked. This must be done
       // manually.
-      let els = Polymer.dom(this.root).querySelectorAll(
+      const els = Polymer.dom(this.root).querySelectorAll(
           'input[type="checkbox"]');
       for (let i = 0; i < els.length; i++) {
         els[i].checked = false;
       }
     },
 
-    _handleCancelTap: function(e) {
+    _handleCancelTap(e) {
       e.preventDefault();
       this._reset();
       this.fire('close', null, {bubbles: false});

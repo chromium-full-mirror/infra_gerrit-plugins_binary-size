@@ -20,16 +20,16 @@ found in the LICENSE file.
 </test-fixture>
 
 <script>
-  suite('cr-build-block basic tests', function() {
+  suite('cr-build-block basic tests', () => {
     let element;
     let sandbox;
 
-    setup(function() {
+    setup(() => {
       element = fixture('basic');
       sandbox = sinon.sandbox.create();
     });
 
-    teardown(function() {
+    teardown(() => {
       sandbox.restore();
     });
 
@@ -45,12 +45,12 @@ found in the LICENSE file.
       {
         bucket: 'master.tryserver.chromium.linux',
         tags: ['builder:Infra Linux Trusty 64 Tester'],
-      }
+      },
     ];
     Object.freeze(BUILDS);
 
-    test('grouping without LUCI', function() {
-      let groups = element.groupBuilds(BUILDS);
+    test('grouping without LUCI', () => {
+      const groups = element.groupBuilds(BUILDS);
       assert.deepEqual(groups, [
         {
           builder: 'Infra Linux Trusty 32 Tester',
@@ -61,12 +61,12 @@ found in the LICENSE file.
           builder: 'Infra Linux Trusty 64 Tester',
           isLuci: null,
           builds: [BUILDS[2]],
-        }
+        },
       ]);
     });
 
-    test('grouping with LUCI', function() {
-      let groups = element.groupBuilds(BUILDS, true);
+    test('grouping with LUCI', () => {
+      const groups = element.groupBuilds(BUILDS, true);
       assert.deepEqual(groups, [
         {
           builder: 'Infra Linux Trusty 32 Tester',
@@ -82,7 +82,7 @@ found in the LICENSE file.
           builder: 'Infra Linux Trusty 64 Tester',
           isLuci: false,
           builds: [BUILDS[2]],
-        }
+        },
       ]);
     });
   });

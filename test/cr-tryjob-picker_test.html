@@ -20,20 +20,20 @@ found in the LICENSE file.
 </test-fixture>
 
 <script>
-  suite('cr-tryjob-picker basic tests', function() {
+  suite('cr-tryjob-picker basic tests', () => {
     let element;
     let sandbox;
 
-    setup(function() {
+    setup(() => {
       element = fixture('basic');
       sandbox = sandbox = sinon.sandbox.create();
     });
 
-    teardown(function() {
+    teardown(() => {
       sandbox.restore();
     });
 
-    test('bucket filtering', function() {
+    test('bucket filtering', () => {
       let fn = element._computeBucketFilterFn(s => true);
       assert.isTrue(fn({builders: ['blerp', 'GERP']}));
 
@@ -43,7 +43,7 @@ found in the LICENSE file.
       assert.isFalse(fn({builders: ['blerp']}));
     });
 
-    test('filter compilation', function() {
+    test('filter compilation', () => {
       element._filter = 'abc';
       assert.isTrue(element._matchesFilter('abc'));
       assert.isFalse(element._matchesFilter('a'));
@@ -62,24 +62,23 @@ found in the LICENSE file.
       assert.equal(element._filterClass, '');
     });
 
-    test('filter compilation fails', function() {
+    test('filter compilation fails', () => {
       element._filter = 'abc)';
       assert.isFalse(element._matchesFilter('abc'));
       assert.isFalse(element._matchesFilter('a'));
       assert.equal(element._filterClass, 'error');
     });
 
-    test('buildset tag', function() {
+    test('buildset tag', () => {
       element.change = {_number: 42};
       element.revision = {_number: 3};
       element.pluginConfig = {gerritHost: 'chromium-review.googlesource.com'};
-      let host = window.location.hostname;
       assert.equal(element._buildSetTag,
           'buildset:patch/gerrit/chromium-review.googlesource.com/42/3');
     });
 
-    test('selected builds', function() {
-      let el = document.createElement('input');
+    test('selected builds', () => {
+      const el = document.createElement('input');
       el.type = 'checkbox';
       el.setAttribute('data-bucket', 'my-bucket');
       el.value = 'my builder';
@@ -98,14 +97,14 @@ found in the LICENSE file.
       assert.isFalse(element._computeChecked('my-bucket', 'my builder'));
     });
 
-    test('disabled add button when no builds selected', function(done) {
+    test('disabled add button when no builds selected', (done) => {
       element.pluginConfig = {buckets: [{name: 'bucket', builders: ['builder']}]};
       flushAsynchronousOperations();
-      let addButton = element.$$('gr-button[primary]');
+      const addButton = element.$$('gr-button[primary]');
       assert.isTrue(addButton.hasAttribute('disabled'));
-      let checkbox = element.$$('input[type="checkbox"]');
+      const checkbox = element.$$('input[type="checkbox"]');
       assert.ok(checkbox);
-      element.addEventListener('change', function() {
+      element.addEventListener('change', () => {
         assert.isFalse(addButton.hasAttribute('disabled'));
         done();
       });
@@ -114,7 +113,7 @@ found in the LICENSE file.
       element.fire('change', {}, {node: checkbox});
     });
 
-    test('parameters', function() {
+    test('parameters', () => {
       element.pluginConfig = {
         gitHost: 'chromium.googlesource.com',
         gerritHost: 'chromium-review.googlesource.com',
@@ -131,7 +130,7 @@ found in the LICENSE file.
         ref: 'refs/changes/76/42/3',
       };
       let params = element._getParameters('my.bucket', 'my builder');
-      let expected = {
+      const expected = {
         builder_name: 'my builder',
         changes: [{
           author: {email: 'andybons@chromium.org'},
@@ -155,7 +154,7 @@ found in the LICENSE file.
       assert.deepEqual(params, expected);
     });
 
-    test('payload', function() {
+    test('payload', () => {
       element.pluginConfig = {
         gitHost: 'chromium.googlesource.com',
         gerritHost: 'chromium-review.googlesource.com',
@@ -165,7 +164,7 @@ found in the LICENSE file.
 
       sandbox.stub(element, '_getParameters', () => { return {}; });
 
-      let selectedBuilds = {
+      const selectedBuilds = {
         'my.bucket:my builder': {
           bucket: 'my.bucket',
           builder: 'my builder',
@@ -175,8 +174,8 @@ found in the LICENSE file.
           builder: 'your builder',
         },
       };
-      let payload = element._getTriggerPayload(selectedBuilds, 'opid');
-      let expected = {
+      const payload = element._getTriggerPayload(selectedBuilds, 'opid');
+      const expected = {
         builds: [
           {
             bucket: 'my.bucket',
@@ -185,8 +184,8 @@ found in the LICENSE file.
             tags: [
               'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
               'user_agent:gerrit',
-              'builder:my builder'
-            ]
+              'builder:my builder',
+            ],
           },
           {
             bucket: 'your.bucket',
@@ -195,17 +194,16 @@ found in the LICENSE file.
             tags: [
               'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
               'user_agent:gerrit',
-              'builder:your builder'
-            ]
-          }
-        ]
+              'builder:your builder',
+            ],
+          },
+        ],
       };
       assert.deepEqual(payload, expected);
     });
 
-    test('send payload with ok response', function(done) {
-      let alertStub = sandbox.stub(window, 'alert');
-      let okResp = {
+    test('send payload with ok response', (done) => {
+      const okResp = {
         ok: true,
         json: () => Promise.resolve({results: [{}, {}]}),
       };
@@ -219,9 +217,9 @@ found in the LICENSE file.
       element._handleTriggerResponse(okResp);
     });
 
-    test('send payload with non 200 response', function(done) {
-      let alertStub = sandbox.stub(window, 'alert');
-      let resp = {
+    test('send payload with non 200 response', (done) => {
+      sandbox.stub(window, 'alert');
+      const resp = {
         ok: false,
         json: () => Promise.resolve({error: {message: 'blerp'}}),
       };
@@ -235,9 +233,9 @@ found in the LICENSE file.
       element._handleTriggerResponse(resp);
     });
 
-    test('handle an error in one of the response builds', function(done) {
-      let alertStub = sandbox.stub(window, 'alert');
-      let resp = {
+    test('handle an error in one of the response builds', (done) => {
+      sandbox.stub(window, 'alert');
+      const resp = {
         ok: true,
         json: () => Promise.resolve({
           results: [

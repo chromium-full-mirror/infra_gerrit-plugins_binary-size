@@ -4,19 +4,19 @@
 (function() {
   'use strict';
 
-  let BuildStatus = {
+  const BuildStatus = {
     COMPLETED: 'COMPLETED',
     SCHEDULED: 'SCHEDULED',
     STARTED: 'STARTED',
   };
 
-  let BuildResult = {
+  const BuildResult = {
     CANCELED: 'CANCELED',
     FAILURE: 'FAILURE',
     SUCCESS: 'SUCCESS',
   };
 
-  let BuildFailureReason = {
+  const BuildFailureReason = {
     BUILD_FAILURE: 'BUILD_FAILURE',
   };
 
@@ -25,13 +25,13 @@
 
     properties: {
       builds: {
-        type: Array
+        type: Array,
       },
       // If true, LUCI builds are grouped separately from non-LUCI builds.
       // LUCI build groups are indicated by a "LUCI" chip.
       groupLuci: {
         type: Boolean,
-        value: false
+        value: false,
       },
     },
 
@@ -43,10 +43,10 @@
      * @param {Build} build A build.
      * @return {?string} The builder name string, null if not found.
      */
-    getBuilder: function(build) {
+    getBuilder(build) {
       const TAG_PREFIX = 'builder:';
       for (let i = 0; i < build.tags.length; i++) {
-        let tag = build.tags[i];
+        const tag = build.tags[i];
         if (tag.startsWith(TAG_PREFIX)) {
           return tag.slice(TAG_PREFIX.length);
         }
@@ -70,7 +70,7 @@
      *     as true, then the isLuci property indicates whether builds are LUCI
      *     builds; otherwise isLuci is null.
      */
-    groupBuilds: function(builds, groupLuci) {
+    groupBuilds(builds, groupLuci) {
       if (!builds || builds.length == 0) {
         return [];
       }
@@ -80,9 +80,9 @@
       builds = builds.slice();
       builds.reverse();
 
-      let groups = {};
+      const groups = {};
       builds.forEach(build => {
-        let builder = this.getBuilder(build);
+        const builder = this.getBuilder(build);
         if (!builder) {
           // Ignore the build. We cannot display it.
           return;
@@ -91,13 +91,13 @@
         if (groupLuci) {
           isLuci = build.bucket.startsWith('luci.');
         }
-        let key = builder + ':' + isLuci;
+        const key = builder + ':' + isLuci;
         let group = groups[key];
         if (!group) {
           group = {
-            builder: builder,
-            isLuci: isLuci,
-            builds: []
+            builder,
+            isLuci,
+            builds: [],
           };
           groups[key] = group;
         }
@@ -107,7 +107,7 @@
       return Object.keys(groups).sort().map(k => groups[k]);
     },
 
-    _getBuildClass: function(build) {
+    _getBuildClass(build) {
       switch (build.status) {
         case BuildStatus.SCHEDULED:
           return 'scheduled';
@@ -129,6 +129,6 @@
           }
       }
       return '';
-    }
+    },
   });
 })();

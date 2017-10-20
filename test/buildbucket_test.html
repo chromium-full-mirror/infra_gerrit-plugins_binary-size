@@ -9,16 +9,16 @@ found in the LICENSE file.
 <script src="./bower_components/web-component-tester/browser.js"></script>
 <script src="../src/main/resources/static/buildbucket.js"></script>
 <script>
-  suite('buildbucket.js tests', function() {
+  suite('buildbucket.js tests', () => {
     let plugin;
     let sandbox;
     let contextStub;
 
-    setup(function() {
+    setup(() => {
       window.Polymer = {
         Base: {
-          importHref: () => { throw Error('not stubbed'); }
-        }
+          importHref: () => { throw Error('not stubbed'); },
+        },
       };
       sandbox = sinon.sandbox.create();
       contextStub = {
@@ -29,23 +29,23 @@ found in the LICENSE file.
       assert.ok(plugin);
     });
 
-    teardown(function() {
+    teardown(() => {
       sandbox.restore();
     });
 
-    test('add event listeners', function(done) {
-      sandbox.stub(contextStub, 'on', function(eventName) {
+    test('add event listeners', (done) => {
+      sandbox.stub(contextStub, 'on', (eventName) => {
         assert.equal(eventName, 'showchange');
         done();
       });
       plugin.addEventListeners();
     });
 
-    test('load element', function(done) {
-      sandbox.stub(contextStub, 'url', function(path) {
+    test('load element', (done) => {
+      sandbox.stub(contextStub, 'url', (path) => {
         return 'https://www.fakedoors.com' + path;
       });
-      sandbox.stub(Polymer.Base, 'importHref', function(url, resolve, reject) {
+      sandbox.stub(Polymer.Base, 'importHref', (url, resolve, reject) => {
         assert.equal(url,
             'https://www.fakedoors.com/static/cr-buildbucket-view.html');
         done();
@@ -53,17 +53,17 @@ found in the LICENSE file.
       plugin.loadElement();
     });
 
-    test('handleShowChange', function(done) {
+    test('handleShowChange', (done) => {
       sandbox.stub(plugin, 'loadElement', () => Promise.resolve());
-      let change = {rev: 'rev1'};
-      let revision = {_number: 1};
-      let elementStub = {reload: () => { throw Error('not stubbed'); }};
-      let createElementStub = sandbox.stub(plugin, 'createElement',
+      const change = {rev: 'rev1'};
+      const revision = {_number: 1};
+      const elementStub = {reload: () => { throw Error('not stubbed'); }};
+      const createElementStub = sandbox.stub(plugin, 'createElement',
           () => elementStub);
-      let configureElementStub = sandbox.stub(plugin, 'configureElement');
-      let appendElementToPageStub = sandbox.stub(plugin, 'appendElementToPage');
+      const configureElementStub = sandbox.stub(plugin, 'configureElement');
+      const appendElementToPageStub = sandbox.stub(plugin, 'appendElementToPage');
 
-      let reloadStub = sandbox.stub(elementStub, 'reload', () => {
+      const reloadStub = sandbox.stub(elementStub, 'reload', () => {
         assert.isTrue(createElementStub.calledOnce);
         assert.isTrue(configureElementStub.calledOnce);
         assert.isTrue(configureElementStub.calledWith(change, revision));
@@ -75,23 +75,23 @@ found in the LICENSE file.
       plugin.handleShowChange(change, revision);
     });
 
-    test('create element', function() {
-      let el = {};
-      let createElementStub = sandbox.stub(document, 'createElement', () => el);
+    test('create element', () => {
+      const el = {};
+      sandbox.stub(document, 'createElement', () => el);
       plugin.createElement();
       assert.deepEqual(el.pluginContext, contextStub);
       assert.equal(el.baseUrl,
           'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1');
     });
 
-    test('configure element', function() {
-      let pluginStub = sandbox.stub();
+    test('configure element', () => {
+      const pluginStub = sandbox.stub();
       pluginStub._element = {};
-      let change = {
+      const change = {
         _number: 137,
         project: 'ionic defibrillator',
       };
-      let revision = {_number: 42};
+      const revision = {_number: 42};
       plugin.configureElement.call(pluginStub, change, revision);
       assert.deepEqual(pluginStub._element.revision, revision);
       assert.deepEqual(pluginStub._element.change, change);

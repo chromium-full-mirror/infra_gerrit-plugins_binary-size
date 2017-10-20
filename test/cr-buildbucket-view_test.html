@@ -20,20 +20,20 @@ found in the LICENSE file.
 </test-fixture>
 
 <script>
-  suite('cr-buildbucket-view basic tests', function() {
+  suite('cr-buildbucket-view basic tests', () => {
     let element;
     let sandbox;
 
-    setup(function() {
+    setup(() => {
       element = fixture('basic');
       sandbox = sinon.sandbox.create();
     });
 
-    teardown(function() {
+    teardown(() => {
       sandbox.restore();
     });
 
-    test('auth change', function() {
+    test('auth change', () => {
       assert.isFalse(element._loggedIn);
       element._handleAuthChange({detail: {loggedIn: true}});
       assert.isTrue(element._loggedIn);
@@ -41,24 +41,24 @@ found in the LICENSE file.
       assert.isFalse(element._loggedIn);
     });
 
-    test('exponential backoff', function(done) {
+    test('exponential backoff', (done) => {
       sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
       sandbox.stub(element.$.client, 'getBuilds',
           () => Promise.reject('nope'));
-      let timeoutMs = element._updateIntervalMs;
+      const timeoutMs = element._updateIntervalMs;
       element._refreshBuilds().catch(() => {
         assert.isTrue(element._updateIntervalMs > 2 * timeoutMs);
         done();
       });
     });
 
-    test('experimental build detection', function() {
+    test('experimental build detection', () => {
       const BUILDS = [{
         tags: ['builder:Infra Linux Trusty 64 Tester'],
-        parameters_json: '{\"properties\": {\"category\": \"cq\"}}'
+        parameters_json: '{\"properties\": {\"category\": \"cq\"}}',
       }, {
         tags: ['builder:Infra Linux Trusty 32 Tester'],
-        parameters_json: '{\"properties\": {\"category\": \"cq_experimental\"}}'
+        parameters_json: '{\"properties\": {\"category\": \"cq_experimental\"}}',
       }];
       element._updateBuilds(BUILDS);
       assert.equal(element._builds.length, 1);
@@ -67,7 +67,7 @@ found in the LICENSE file.
       assert.equal(element._expBuilds[0], BUILDS[1]);
     });
 
-    test('valid patch numbers', function() {
+    test('valid patch numbers', () => {
       let change = {
         revisions: {
           rev1: {_number: 1, kind: 'TRIVIAL_REBASE'},

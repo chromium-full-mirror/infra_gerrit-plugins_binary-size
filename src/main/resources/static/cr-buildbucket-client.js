@@ -33,7 +33,7 @@
           OAUTH_EMAIL: null,
           OAUTH_TOKEN: null,
         },
-      }
+      },
     },
 
     /**
@@ -41,7 +41,7 @@
      *
      * @return {Promise} Resolves when finished.
      */
-    getOAuthToken: function() {
+    getOAuthToken() {
       if (this._oauthTokenIsValid(this._sharedAuthState[OAUTH_TOKEN])) {
         return Promise.resolve();
       }
@@ -63,10 +63,10 @@
      * @param {string} pluginName Plugin name.
      * @return {Promise} Resolves to the fetched config object.
      */
-    getConfig: function(projectName, pluginName) {
-      let configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
+    getConfig(projectName, pluginName) {
+      const configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
           encodeURIComponent(pluginName) + '~config';
-      let opts = {credentials: 'same-origin'};
+      const opts = {credentials: 'same-origin'};
       return fetch(configURL, opts).then((response) => {
         if (!response.ok) {
           console.error(
@@ -85,8 +85,8 @@
      * @param {string[]} buildTags Tags used to query the Buildbucket service.
      * @return {Promise} Resolves to an object with a "builds" property.
      */
-    getBuilds: function(buildTags) {
-      let buildFields = [
+    getBuilds(buildTags) {
+      const buildFields = [
         'bucket',
         'failure_reason',
         'id',
@@ -96,13 +96,13 @@
         'tags',
         'url',
       ];
-      let baseBuildUrl = this.baseUrl +
+      const baseBuildUrl = this.baseUrl +
           '/search' +
           '?max_builds=500' +
           '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
           '&tag=';
 
-      let promises = [];
+      const promises = [];
       for (let i = 0; i < buildTags.length; i++) {
         promises.push(this._fetchWithTags(baseBuildUrl, buildTags[i]));
       }
@@ -117,14 +117,14 @@
      * @param {Object} payload An object listing builders to trigger.
      * @return {Promise} Resolves to a Response object.
      */
-    sendTriggerBuildRequest: function(payload) {
-      let headers = new Headers({
+    sendTriggerBuildRequest(payload) {
+      const headers = new Headers({
         'Authorization': 'Bearer ' + this._getSharedAccessToken(),
         'Content-Type': 'application/json',
       });
       return fetch(this.baseUrl + '/builds/batch', {
         method: 'PUT',
-        headers: headers,
+        headers,
         body: JSON.stringify(payload),
       });
     },
@@ -136,14 +136,14 @@
      * @param {string} buildTag Tag used to query Buildbucket for builds.
      * @return {Promise} Resolves to an object with the property "builds".
      */
-    _fetchWithTags: function(baseBuildUrl, buildTag) {
-      let url = baseBuildUrl + encodeURIComponent(buildTag);
-      let headers = new Headers();
-      let accessToken = this._getSharedAccessToken();
+    _fetchWithTags(baseBuildUrl, buildTag) {
+      const url = baseBuildUrl + encodeURIComponent(buildTag);
+      const headers = new Headers();
+      const accessToken = this._getSharedAccessToken();
       if (accessToken) {
         headers.set('Authorization', 'Bearer ' + accessToken);
       }
-      let opts = {headers: headers};
+      const opts = {headers};
       return fetch(url, opts).then((response) => {
         if (!response.ok) {
           console.error(
@@ -160,13 +160,13 @@
       });
     },
 
-    _isSignedIn: function() {
+    _isSignedIn() {
       // TODO(andybons): Use Gerrit.isSignedIn() once it's available.
       return document.cookie.indexOf('XSRF_TOKEN=') !== -1;
     },
 
-    _getSharedAccessToken: function() {
-      let token = this._sharedAuthState[OAUTH_TOKEN];
+    _getSharedAccessToken() {
+      const token = this._sharedAuthState[OAUTH_TOKEN];
       if (!token) { return null; }
       return token['access_token'];
     },
@@ -180,7 +180,7 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    _configureOAuthLibrary: function() {
+    _configureOAuthLibrary() {
       if (!this._isSignedIn() || this._sharedAuthState[OAUTH_CONFIGURED]) {
         return Promise.resolve();
       }
@@ -217,16 +217,16 @@
      *
      * @return {Promise} Resolves to a token object.
      */
-    _getOAuthConfig: function() {
-      let authConfigURL = '/accounts/self/oauthconfig';
-      let opts = {
+    _getOAuthConfig() {
+      const authConfigURL = '/accounts/self/oauthconfig';
+      const opts = {
         headers: new Headers({'Accept': 'application/json'}),
         credentials: 'same-origin',
       };
       return fetch(authConfigURL, opts).then((response) => {
         if (!response.ok) {
           console.error(
-              'Failed to fetch auth config at', authConfigUrl,
+              'Failed to fetch auth config at', authConfigURL,
               '- got status text:', response.statusText);
           if (response.body && response.body.then) {
             return response.body.then((text) => {
@@ -245,7 +245,7 @@
      * @param {Object} token A token object, see https://goo.gl/HZH4Nq.
      * @return {boolean} True if valid.
      */
-    _oauthTokenIsValid: function(token) {
+    _oauthTokenIsValid(token) {
       if (!token) { return false; }
       if (!token['access_token'] || !token['expires_at']) { return false; }
 
@@ -263,7 +263,7 @@
      *
      * @return {Promise} Resolves to a token object.
      */
-    _refreshToken: function() {
+    _refreshToken() {
       const opts = {
         client_id: this._sharedAuthState[OAUTH_CLIENT_ID],
         immediate: true,
@@ -283,10 +283,10 @@
       });
     },
 
-    _getResponseObject: function(response) {
-      let JSON_PREFIX = ')]}\'';
+    _getResponseObject(response) {
+      const jsonPrefix = ')]}\'';
       return response.text().then((text) => {
-        return JSON.parse(text.substring(JSON_PREFIX.length));
+        return JSON.parse(text.substring(jsonPrefix.length));
       });
     },
   });

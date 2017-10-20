@@ -4,7 +4,6 @@
 (function() {
   'use strict';
 
-  const EMAIL_SCOPE = 'email';
   const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
@@ -26,7 +25,7 @@
       _pluginConfig: Object,
       _expBuilds: {
         type: Array,
-        value: function() { return []; },
+        value() { return []; },
       },
       _buildTags: {
         type: Array,
@@ -57,11 +56,11 @@
       _updateTimeoutID: Number,
     },
 
-    attached: function() {
+    attached() {
       this.listen(document, 'visibilitychange', '_handleVisibilityChange');
     },
 
-    detached: function() {
+    detached() {
       this.unlisten(document, 'visibilitychange', '_handleVisibilityChange');
       window.clearTimeout(this._updateTimeoutID);
 
@@ -77,12 +76,12 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    reload: function() {
+    reload() {
       this._loading = true;
       window.clearTimeout(this._updateTimeoutID);
 
-      let pluginName = this.pluginContext.getPluginName();
-      let project = this.change.project;
+      const pluginName = this.pluginContext.getPluginName();
+      const project = this.change.project;
 
       return this.$.client.getConfig(project, pluginName).then((config) => {
           this._pluginConfig = config;
@@ -91,7 +90,7 @@
         });
     },
 
-    _handleAuthChange: function(e) {
+    _handleAuthChange(e) {
       this._loggedIn = !!e.detail.loggedIn;
     },
 
@@ -100,7 +99,7 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    _refreshBuilds: function() {
+    _refreshBuilds() {
       return this.$.client.getOAuthToken().then(() => {
         return this.$.client.getBuilds(this._buildTags).then(
             (allBuilds) => {
@@ -122,9 +121,9 @@
      *
      * @param {Object[]} allBuilds Array of fetched build objects.
      */
-    _updateBuilds: function(allBuilds) {
-      let builds = [];
-      let experimentalBuilds = [];
+    _updateBuilds(allBuilds) {
+      const builds = [];
+      const experimentalBuilds = [];
       allBuilds.forEach((b) => {
         let params = {};
         try {
@@ -145,14 +144,14 @@
       this._expBuilds = experimentalBuilds;
     },
 
-    _handleVisibilityChange: function(e) {
+    _handleVisibilityChange(e) {
       if (!document.hidden && this._needsUpdate) {
         this._refreshBuilds();
         this._needsUpdate = false;
       }
     },
 
-    _updateTimerFired: function() {
+    _updateTimerFired() {
       if (document.hidden) {
         this._needsUpdate = true;
         return;
@@ -171,10 +170,10 @@
      * @param {number} patchNum Revision number of currently displayed patch.
      * @return {number[]} Revision numbers for the displayed builds.
      */
-    _computeValidPatchNums: function(change, patchNum) {
-      let validKinds = ['TRIVIAL_REBASE', 'NO_CHANGE', 'NO_CODE_CHANGE'];
-      let revisions = [];
-      for (let revision in change.revisions) {
+    _computeValidPatchNums(change, patchNum) {
+      const validKinds = ['TRIVIAL_REBASE', 'NO_CHANGE', 'NO_CODE_CHANGE'];
+      const revisions = [];
+      for (const revision in change.revisions) {
         if (!change.revisions.hasOwnProperty(revision)) { continue; }
         revisions.push(change.revisions[revision]);
       }
@@ -182,7 +181,7 @@
         // Reverse sort.
         return b._number - a._number;
       });
-      let patchNums = [];
+      const patchNums = [];
       for (let i = 0; i < revisions.length; i++) {
         if (i == 0 && change.status === 'MERGED') {
           // Skip past the most recent patch on submitted CLs because the last
@@ -212,7 +211,7 @@
      * @param {number[]} validPatchNums Patchset numbers to fetch builds for.
      * @return {string[]} Build tags to use to query Buildbucket.
      */
-    _computeBuildTags: function(config, changeNum, validPatchNums) {
+    _computeBuildTags(config, changeNum, validPatchNums) {
       if (!config) {
         return [];
       }
@@ -222,19 +221,19 @@
       });
     },
 
-    _computeTitleText: function(builds) {
+    _computeTitleText(builds) {
       return (builds.length === 0 ? 'No ' : '') + 'Tryjobs';
     },
 
-    _computeExpBuildsButtonHidden: function(expBuilds) {
+    _computeExpBuildsButtonHidden(expBuilds) {
       return !expBuilds || expBuilds.length === 0;
     },
 
-    _computeExpBuildsButtonText: function(showExpBuilds) {
+    _computeExpBuildsButtonText(showExpBuilds) {
       return (showExpBuilds ? 'Hide' : 'Show') + ' experimental tryjobs';
     },
 
-    _toggleExpBuilds: function(e) {
+    _toggleExpBuilds(e) {
       e.preventDefault();
       this._showExpBuilds = !this._showExpBuilds;
     },
@@ -243,17 +242,17 @@
       return buckets == null || buckets.length === 0 || !loggedIn;
     },
 
-    _computeGroupLuci: function(buckets) {
+    _computeGroupLuci(buckets) {
       // Show the LUCI chip only if there are non-LUCI buckets.
       return buckets.some(b => !b.name.startsWith('luci.'));
     },
 
-    _handleChooseTryJobsTap: function(e) {
+    _handleChooseTryJobsTap(e) {
       e.preventDefault();
       this.$.tryJobsPicker.open();
     },
 
-    _handleChooseTryJobsClose: function(e) {
+    _handleChooseTryJobsClose(e) {
       e.preventDefault();
       this.$.tryJobsPicker.close();
     },
@@ -264,14 +263,15 @@
      * @param {number[]} validPatchNums List of patchset numbers.
      * @return {string} A description to show in the UI.
      * */
-    _computePatchsetDescriptor: function(validPatchNums) {
+    _computePatchsetDescriptor(validPatchNums) {
       if (!validPatchNums) {
-        return "";
+        return '';
       } else if (validPatchNums.length === 1) {
         return 'Showing jobs from patch set ' + validPatchNums[0] + ', ';
       } else {
-        return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) + '-' + Math.max(...validPatchNums) + ', ';
+        return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) +
+              '-' + Math.max(...validPatchNums) + ', ';
       }
-    }
+    },
   });
 })();

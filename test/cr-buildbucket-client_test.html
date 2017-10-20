@@ -25,12 +25,12 @@ found in the LICENSE file.
 </test-fixture>
 
 <script>
-  suite('cr-buildbucket-client basic tests', function() {
+  suite('cr-buildbucket-client basic tests', () => {
     let element;
     let otherInstance;
     let sandbox;
 
-    setup(function() {
+    setup(() => {
       element = fixture('instanceOne');
       otherInstance = fixture('instanceTwo');
       sandbox = sinon.sandbox.create();
@@ -43,13 +43,13 @@ found in the LICENSE file.
       sandbox.stub(element, '_isSignedIn', () => true);
     });
 
-    teardown(function() {
+    teardown(() => {
       sandbox.restore();
     });
 
-    test('valid token', function() {
-      let now = ~~(Date.now() / 1000);
-      let expiration = (now + 3600) + '';
+    test('valid token', () => {
+      const now = ~~(Date.now() / 1000);
+      const expiration = (now + 3600) + '';
       assert.isFalse(element._oauthTokenIsValid(null));
       assert.isFalse(element._oauthTokenIsValid(undefined));
       assert.isFalse(element._oauthTokenIsValid({access_token: 'foo'}));
@@ -61,16 +61,16 @@ found in the LICENSE file.
       assert.isFalse(element._oauthTokenIsValid({
         access_token: 'foo',
         expires_at: (now - 5) + '',
-      }))
+      }));
     });
 
-    test('multiple oauth config calls', function(done) {
-      let oauthConfigStub =
+    test('multiple oauth config calls', (done) => {
+      const oauthConfigStub =
           sandbox.stub(element, '_getOAuthConfig', () => Promise.resolve({
             auth_url: '',
             proxy_url: '',
             client_id: 'test_client_id',
-            email: 'andybons@chromium.org'
+            email: 'andybons@chromium.org',
           }));
       sandbox.stub(gapi.auth, 'init', (resolve) => { resolve(); });
       element._configureOAuthLibrary().then(() => {
@@ -89,8 +89,8 @@ found in the LICENSE file.
       }).catch((err) => { done(err); });
     });
 
-    test('get oauth token', function(done) {
-      let now = ~~(Date.now() / 1000);
+    test('get oauth token', (done) => {
+      const now = ~~(Date.now() / 1000);
       const TOKEN = {
         state: '',
         access_token: 'test_access_token',
@@ -105,12 +105,12 @@ found in the LICENSE file.
         status: {
           google_logged_in: false,
           signed_in: true,
-          method: 'AUTO'
-        }
+          method: 'AUTO',
+        },
       };
-      let refreshTokenStub =
+      const refreshTokenStub =
           sandbox.stub(element, '_refreshToken', () => Promise.resolve(TOKEN));
-      let configureStub = sandbox.stub(element, '_configureOAuthLibrary',
+      const configureStub = sandbox.stub(element, '_configureOAuthLibrary',
           () => Promise.resolve());
 
       element.getOAuthToken().then(() => {
@@ -128,7 +128,7 @@ found in the LICENSE file.
       }).catch((err) => { done(err); });
     });
 
-    test('get build results', function(done) {
+    test('get build results', (done) => {
       sandbox.stub(element, '_fetchWithTags', (_, i) => Promise.resolve({
         builds: ['build_' + i],
       }));
