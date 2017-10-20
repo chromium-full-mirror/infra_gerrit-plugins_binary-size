@@ -72,6 +72,11 @@
       this._expBuilds = [];
     },
 
+    /**
+     * Reset the state of the element and fetch and display builds.
+     *
+     * @return {Promise} Resolves upon completion.
+     */
     reload: function() {
       this._loading = true;
       window.clearTimeout(this._updateTimeoutID);
@@ -90,6 +95,11 @@
       this._loggedIn = !!e.detail.loggedIn;
     },
 
+    /**
+     * Fetch builds from Buildbucket and update the element state.
+     *
+     * @return {Promise} Resolves upon completion.
+     */
     _refreshBuilds: function() {
       return this.$.client.getOAuthToken().then(() => {
         return this.$.client.getBuilds(this._buildTags).then(
@@ -107,6 +117,11 @@
       });
     },
 
+    /**
+     * Update element state based on the given fetched builds.
+     *
+     * @param {Object[]} allBuilds Array of fetched build objects.
+     */
     _updateBuilds: function(allBuilds) {
       let builds = [];
       let experimentalBuilds = [];
@@ -145,6 +160,17 @@
       this._refreshBuilds();
     },
 
+    /**
+     * List numbers of patchsets (revisions) that are applicable.
+     *
+     * The reason why this is not just the current patchset number is because
+     * there may have been a succession of "trivial" changes before the current
+     * patchset.
+     *
+     * @param {Object} change A Gerrit ChangeInfo object.
+     * @param {number} patchNum Revision number of currently displayed patch.
+     * @return {number[]} Revision numbers for the displayed builds.
+     */
     _computeValidPatchNums: function(change, patchNum) {
       let validKinds = ['TRIVIAL_REBASE', 'NO_CHANGE', 'NO_CODE_CHANGE'];
       let revisions = [];
@@ -178,6 +204,14 @@
       return patchNums;
     },
 
+    /**
+     * Construct a list of build tags used to query Buildbucket.
+     *
+     * @param {Object} config The config object for this project.
+     * @param {number} changeNum The legacy numeric ID of the change.
+     * @param {number[]} validPatchNums Patchset numbers to fetch builds for.
+     * @return {string[]} Build tags to use to query Buildbucket.
+     */
     _computeBuildTags: function(config, changeNum, validPatchNums) {
       if (!config) {
         return [];
@@ -210,7 +244,7 @@
     },
 
     _computeGroupLuci: function(buckets) {
-      // Show the LUCI chip only if there are non-luci buckets.
+      // Show the LUCI chip only if there are non-LUCI buckets.
       return buckets.some(b => !b.name.startsWith('luci.'));
     },
 
@@ -224,6 +258,12 @@
       this.$.tryJobsPicker.close();
     },
 
+    /**
+     * Construct a description string for the given patchset numbers.
+     *
+     * @param {number[]} validPatchNums List of patchset numbers.
+     * @return {string} A description to show in the UI.
+     * */
     _computePatchsetDescriptor: function(validPatchNums) {
       if (!validPatchNums) {
         return "";

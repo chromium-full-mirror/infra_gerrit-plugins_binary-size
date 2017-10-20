@@ -27,16 +27,22 @@
       builds: {
         type: Array
       },
-      /**
-       * if true, group LUCI builds separately from non-LUCI builds.
-       * LUCI build groups are indicated by a "LUCI" chip.
-       */
+      // If true, LUCI builds are grouped separately from non-LUCI builds.
+      // LUCI build groups are indicated by a "LUCI" chip.
       groupLuci: {
         type: Boolean,
         value: false
       },
     },
 
+    /**
+     * Extract the builder name from a Build object.
+     *
+     * Schema for Build objects: https://goo.gl/3C662A
+     *
+     * @param {Build} build A build.
+     * @return {?string} The builder name string, null if not found.
+     */
     getBuilder: function(build) {
       const TAG_PREFIX = 'builder:';
       for (let i = 0; i < build.tags.length; i++) {
@@ -51,22 +57,18 @@
     /**
      * Group builds for display.
      *
-     * @param {!Array<!Build>} builds an Array of Buildbucket Build objects.
-     *    Schema:
-     *    https://chromium.googlesource.com/infra/infra/+/master/appengine/cr-buildbucket/doc/index.md#Build
-     * @param {?boolean} groupLuci if true, group LUCI builds separately from
-     *    non-LUCI builds.
-     * @return {!Array<{builder: string,
-     *                  isLuci: ?boolean,
-     *                  builds: !Array<!Build>}>}
-     *    Returns a list of groups. If groupLuci is true, isLuci indicates
-     *    whether builds are LUCI builds. Otherwise, isLuci is null.
+     * Each group in the returned list has a list of builds for a particular
+     * (builder, isLuci) combination. Note that this means that if there are
+     * multiple builds in the same builder but different buckets that are all
+     * LUCI or all non-LUCI, they will be grouped together.
      *
-     * The group key is (builder, isLuci) tuple,
-     * Caution: this means that if there are multiple builds in the same
-     * builder, but different buckets that are both LUCI or non-LUCI, they will
-     * be grouped together.
-     * It is not a problem in practice.
+     * @param {Build[]} builds Build objects.
+     * @param {boolean} groupLuci If true, group LUCI builds separately.
+     * @return {{builder: string, isLuci: ?boolean, builds: Build[]}[]}
+     *     A list of group objects, sortedy by builder and isLuci, each of
+     *     which contains a list of builds in the group If groupLuci was given
+     *     as true, then the isLuci property indicates whether builds are LUCI
+     *     builds; otherwise isLuci is null.
      */
     groupBuilds: function(builds, groupLuci) {
       if (!builds || builds.length == 0) {

@@ -9,6 +9,13 @@
 
   class BuildBucketPlugin {
 
+    /**
+     * Create a plugin instance without yet initializing things.
+     *
+     *
+     * @param {Plugin} gerritPlugin An object used to contain the plugin
+     *    Schema for Plugin: https://goo.gl/6nfYna.
+     */
     constructor(gerritPlugin) {
       this._gerritPlugin = gerritPlugin;
       this._element = null;
@@ -18,6 +25,7 @@
       this._gerritPlugin.on('showchange', this.handleShowChange.bind(this));
     }
 
+    /** @return {Promise} Resolves when the element is loaded. */
     loadElement() {
       return new Promise((resolve, reject) => {
         Polymer.Base.importHref(
@@ -25,6 +33,18 @@
       });
     }
 
+    /**
+     * Initialize and insert the UI element into a Gerrit change page.
+     *
+     * This may reuse an existing element object, so it reloads and resets
+     * the state of the element.
+     *
+     * Schema for ChangeInfo: https://goo.gl/RgRGZV
+     * And for RevisionInfo: https://goo.gl/BhtmGL
+     *
+     * @param {ChangeInfo} change The change shown.
+     * @param {RevisionInfo} revision The patchset shown.
+     */
     handleShowChange(change, revision) {
       this.loadElement().then(() => {
         if (!this._element) {
@@ -38,6 +58,7 @@
       });
     }
 
+    /** @return {Element} A newly-created cr-buildbucket-view element. */
     createElement() {
       const el = document.createElement('cr-buildbucket-view');
       el.pluginContext = this._gerritPlugin;
@@ -50,6 +71,7 @@
       this._element.revision = revision;
     }
 
+    /** Insert the buildbucket UI element into the change page. */
     appendElementToPage() {
       const appEl = Polymer.dom(document).querySelector('gr-app');
       const changeView =

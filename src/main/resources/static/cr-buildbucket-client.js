@@ -19,7 +19,7 @@
      * Fired when the auth state changes.
      *
      * @event auth-change
-     * @param {Boolean} loggedIn Whether the OAuth flow successfully completed.
+     * @param {boolean} loggedIn Whether the OAuth flow successfully completed.
      */
 
     properties: {
@@ -36,6 +36,11 @@
       }
     },
 
+    /**
+     * Fetch and store a new OAuth token if necessary.
+     *
+     * @return {Promise} Resolves when finished.
+     */
     getOAuthToken: function() {
       if (this._oauthTokenIsValid(this._sharedAuthState[OAUTH_TOKEN])) {
         return Promise.resolve();
@@ -51,6 +56,13 @@
       });
     },
 
+    /**
+     * Fetch the config object for this project.
+     *
+     * @param {string} projectName Gerrit project name.
+     * @param {string} pluginName Plugin name.
+     * @return {Promise} Resolves to the fetched config object.
+     */
     getConfig: function(projectName, pluginName) {
       let configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
           encodeURIComponent(pluginName) + '~config';
@@ -67,6 +79,12 @@
       });
     },
 
+    /**
+     * Fetch a list of builds from the Buildbucket server.
+     *
+     * @param {string[]} buildTags Tags used to query the Buildbucket service.
+     * @return {Promise} Resolves to an object with a "builds" property.
+     */
     getBuilds: function(buildTags) {
       let buildFields = [
         'bucket',
@@ -93,6 +111,12 @@
       });
     },
 
+    /**
+     * Send a request to trigger builds.
+     *
+     * @param {Object} payload An object listing builders to trigger.
+     * @return {Promise} Resolves to a Response object.
+     */
     sendTriggerBuildRequest: function(payload) {
       let headers = new Headers({
         'Authorization': 'Bearer ' + this._getSharedAccessToken(),
@@ -105,6 +129,13 @@
       });
     },
 
+    /**
+     * Fetch builds from Buildbucket with the given tag.
+     *
+     * @param {string} baseBuildUrl URL fragment without tag string.
+     * @param {string} buildTag Tag used to query Buildbucket for builds.
+     * @return {Promise} Resolves to an object with the property "builds".
+     */
     _fetchWithTags: function(baseBuildUrl, buildTag) {
       let url = baseBuildUrl + encodeURIComponent(buildTag);
       let headers = new Headers();
@@ -140,6 +171,15 @@
       return token['access_token'];
     },
 
+    /**
+     * Use the gapi library to configure OAuth if necessary.
+     *
+     * This involves fetching the OAuth config from Gerrit, then loading the
+     * gapi.auth library and initialize it. When completed, the state of this
+     * element is updated.
+     *
+     * @return {Promise} Resolves upon completion.
+     */
     _configureOAuthLibrary: function() {
       if (!this._isSignedIn() || this._sharedAuthState[OAUTH_CONFIGURED]) {
         return Promise.resolve();
@@ -172,6 +212,11 @@
       });
     },
 
+    /**
+     * Request OAuth config info from the Gerrit REST API.
+     *
+     * @return {Promise} Resolves to a token object.
+     */
     _getOAuthConfig: function() {
       let authConfigURL = '/accounts/self/oauthconfig';
       let opts = {
@@ -194,6 +239,12 @@
       });
     },
 
+    /**
+     * Validate the given token object.
+     *
+     * @param {Object} token A token object, see https://goo.gl/HZH4Nq.
+     * @return {boolean} True if valid.
+     */
     _oauthTokenIsValid: function(token) {
       if (!token) { return false; }
       if (!token['access_token'] || !token['expires_at']) { return false; }
@@ -204,6 +255,14 @@
       return true;
     },
 
+    /**
+     * Request a new OAuth token using gapi.
+     *
+     * This requires gapi.auth to be configured first with
+     * _configureOAuthLibrary().
+     *
+     * @return {Promise} Resolves to a token object.
+     */
     _refreshToken: function() {
       const opts = {
         client_id: this._sharedAuthState[OAUTH_CLIENT_ID],

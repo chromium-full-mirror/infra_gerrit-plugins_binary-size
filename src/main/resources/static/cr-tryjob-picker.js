@@ -66,6 +66,11 @@
       return !!this._selectedBuilds[this._builderKey(bucket, builder)];
     },
 
+    /**
+     * Update the state to select or deselect a builder.
+     *
+     * @param {Event} e A checkbox change event.
+     */
     _handleCheckboxChange: function(e) {
       let el = e.target;
       let bucket = el.getAttribute('data-bucket');
@@ -77,7 +82,7 @@
         delete this._selectedBuilds[this._builderKey(bucket, builder)];
       }
       // This is needed because the builder key has dots in the string, so it
-      // can’t be used as a path to set (or notify on). Another property is
+      // can't be used as a path to set (or notify on). Another property is
       // created that can be updated and watched to trigger an update.
       this.set(['_selectedBuilds', '__lastUpdated'], Date.now());
     },
@@ -90,10 +95,22 @@
           changeNum + '/' + patchNum;
     },
 
+    /**
+     * Construct a string used to uniquely identify a trigger operation.
+     *
+     * @return {string} A client operation ID string.
+     */
     _getClientOperationId: function() {
       return 'opid:' + Date.now() + ':' + Math.random().toString(36);
     },
 
+    /**
+     * Construct the parameters object with information about this patch.
+     *
+     * @param {string} bucket Bucket name.
+     * @param {string} builder Builder name.
+     * @return {Object} The parameters object.
+     */
     _getParameters: function(bucket, builder) {
       let parameters = {
         builder_name: builder,
@@ -121,6 +138,13 @@
       return parameters;
     },
 
+    /**
+     * Construct the payload object for the Buildbucket trigger request.
+     *
+     * @param {Object[]} selectedBuilds
+     * @param {string} opId Client operation ID for this request.
+     * @return {Object} The request body to send to Buildbucket.
+     */
     _getTriggerPayload: function(selectedBuilds, opId) {
       let payload = {builds: []};
 
@@ -154,6 +178,11 @@
       return payload;
     },
 
+    /**
+     * Handle the response from after triggering, surfacing error messages.
+     *
+     * @param {Response} resp The Response from the trigger request.
+     */
     _handleTriggerResponse: function(resp) {
       this.disabled = false;
 
@@ -180,6 +209,14 @@
       });
     },
 
+    /**
+     * Handle the tap event which triggers builds to start.
+     *
+     * This involves making a client operation ID, setting up authentication if
+     * necessary, sending the request and handling the response.
+     *
+     * @param {Event} e A user tap event.
+     */
     _handleAddTap: function(e) {
       e.preventDefault();
       this.disabled = true;
@@ -203,16 +240,19 @@
       });
     },
 
+
+    /** Reset the state of the picker element. */
     _reset: function() {
       this._clientOperationId = null;
       this._selectedBuilds = {__lastUpdated: 0};
       this._uncheckAllBoxes();
     },
 
+    /** Uncheck all builder checkboxes. */
     _uncheckAllBoxes: function() {
       // Programmatically changing the checked attribute does not trigger a
       // change event, which means that binding the value to _selectedBuilds
-      // won’t actually cause the checkbox to be unchecked. This must be done
+      // won't actually cause the checkbox to be unchecked. This must be done
       // manually.
       let els = Polymer.dom(this.root).querySelectorAll(
           'input[type="checkbox"]');
