@@ -31,6 +31,9 @@ found in the LICENSE file.
         padding: .25em;
         width: 100%;
       }
+      .filter.error {
+        color: red;
+      }
       .list {
         max-height: 50vh;
         overflow-y: scroll;
@@ -61,21 +64,21 @@ found in the LICENSE file.
     </header>
     <main>
       <input is="iron-input"
-          class="filter"
+          class$="filter [[_filterClass]]"
           type="text"
-          placeholder="Filter"
+          placeholder="Regex filter"
           bind-value="{{_filter}}">
       <div class="list">
         <template is="dom-repeat"
             items="[[pluginConfig.buckets]]"
             as="bucket"
-            filter="[[_computeBucketFilterFn(_filter)]]">
+            filter="[[_computeBucketFilterFn(_matchesFilter)]]">
           <div class="bucket">
             <h3>[[bucket.name]]</h3>
             <template is="dom-repeat"
                 items="[[bucket.builders]]"
                 as="builder"
-                filter="[[_computeBuilderFilterFn(_filter)]]">
+                filter="[[_matchesFilter]]">
               <label>
                 <input type="checkbox"
                     value$="[[builder]]"

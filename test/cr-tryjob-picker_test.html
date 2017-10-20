@@ -33,21 +33,40 @@ found in the LICENSE file.
       sandbox.restore();
     });
 
-    test('filter functions', function() {
-      let fn = element._computeBucketFilterFn('');
-      assert.isTrue(fn());
-      fn = element._computeBuilderFilterFn('');
-      assert.isTrue(fn());
-
-      fn = element._computeBucketFilterFn('geRP');
+    test('bucket filtering', function() {
+      let fn = element._computeBucketFilterFn(s => true);
       assert.isTrue(fn({builders: ['blerp', 'GERP']}));
+
+      fn = element._computeBucketFilterFn(s => /gerp/.test(s));
+      assert.isTrue(fn({builders: ['blerp', 'gerp']}));
       assert.isTrue(fn({builders: ['gerp']}));
       assert.isFalse(fn({builders: ['blerp']}));
+    });
 
-      fn = element._computeBuilderFilterFn('GErp');
-      assert.isTrue(fn('GERP'));
-      assert.isTrue(fn('gerp'));
-      assert.isFalse(fn('blerp'));
+    test('filter compilation', function() {
+      element._filter = 'abc';
+      assert.isTrue(element._matchesFilter('abc'));
+      assert.isFalse(element._matchesFilter('a'));
+      assert.equal(element._filterClass, '');
+
+      element._filter = 'a.c';
+      assert.isTrue(element._matchesFilter('abc'));
+      assert.isTrue(element._matchesFilter('adc'));
+      assert.isFalse(element._matchesFilter('a'));
+      assert.equal(element._filterClass, '');
+
+      element._filter = 'a(b)c';
+      assert.isTrue(element._matchesFilter('abc'));
+      assert.isFalse(element._matchesFilter('adc'));
+      assert.isFalse(element._matchesFilter('a'));
+      assert.equal(element._filterClass, '');
+    });
+
+    test('filter compilation fails', function() {
+      element._filter = 'abc)';
+      assert.isFalse(element._matchesFilter('abc'));
+      assert.isFalse(element._matchesFilter('a'));
+      assert.equal(element._filterClass, 'error');
     });
 
     test('buildset tag', function() {

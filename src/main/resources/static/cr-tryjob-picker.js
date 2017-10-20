@@ -18,6 +18,13 @@
         reflectToAttribute: true,
       },
 
+      _filter: {
+        type: String,
+        value: '',
+        observer: '_filterChanged'
+      },
+      _matchesFilter: Function,  // string => boolean
+      _filterClass: String,
       _clientOperationId: String,
       _buildSetTag: {
         type: String,
@@ -30,26 +37,20 @@
       },
     },
 
-    _computeBucketFilterFn: function(filterStr) {
-      if (filterStr.length === 0) {
-        return () => true;
+    _filterChanged: function(newValue) {
+      try {
+        const exp = new RegExp(newValue, 'i');
+        this._matchesFilter = s => exp.test(s);
+        this._filterClass = '';
+      } catch (e) {
+        this._matchesFilter = s => false;
+        this._filterClass = 'error';
+        console.warn('invalid regexp +"' + newValue + '":', e);
       }
-      filterStr = filterStr.toLowerCase();
-      return function(bucket) {
-        return !!bucket.builders.find((builder) => {
-          return builder.toLowerCase().indexOf(filterStr) !== -1;
-        });
-      };
     },
 
-    _computeBuilderFilterFn: function(filterStr) {
-      if (filterStr.length === 0) {
-        return () => true;
-      }
-      filterStr = filterStr.toLowerCase();
-      return (builder) => {
-        return builder.toLowerCase().indexOf(filterStr) !== -1;
-      };
+    _computeBucketFilterFn: function(builderPredicate) {
+      return bucket => bucket.builders.some(builderPredicate);
     },
 
     _computeAddButtonDisabled: function(changeRecord, disabled) {
