@@ -42,10 +42,10 @@ class GetConfig implements RestReadView<ProjectResource> {
 
   @Override
   public BuildBucketConfig apply(ProjectResource project) throws NoSuchProjectException {
-    LOG.info("Getting config for " + project.getName() + "...");
+    LOG.info("Getting config for {}...", project.getName());
     Config cfg = config.getProjectPluginConfigWithInheritance(
         project.getNameKey(), pluginName);
-    LOG.info("Found sections: " + cfg.getSections());
+    LOG.info("Found sections: {}", cfg.getSections());
 
     BuildBucketConfig result = new BuildBucketConfig();
     result.gitHost = cfg.getString(HOST_SECTION, null, GIT);
@@ -53,7 +53,7 @@ class GetConfig implements RestReadView<ProjectResource> {
 
     Set<String> bucketSections = cfg.getSubsections(BUCKET_SECTION);
     for (String subsection : bucketSections) {
-      LOG.info("Found bucket: " + subsection);
+      LOG.info("Found bucket: {}", subsection);
       Bucket bucket = new Bucket();
       bucket.name = subsection;
       bucket.builders = new ArrayList<String>(Arrays.asList(
