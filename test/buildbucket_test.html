@@ -12,7 +12,7 @@ found in the LICENSE file.
   suite('buildbucket.js tests', () => {
     let plugin;
     let sandbox;
-    let contextStub;
+    let pluginStub;
 
     setup(() => {
       window.Polymer = {
@@ -21,11 +21,11 @@ found in the LICENSE file.
         },
       };
       sandbox = sinon.sandbox.create();
-      contextStub = {
+      pluginStub = {
         on: () => { throw Error('not stubbed'); },
         url: () => { throw Error('not stubbed'); },
       };
-      plugin = new __BuildBucketPlugin(contextStub);
+      plugin = new __BuildBucketPlugin(pluginStub);
       assert.ok(plugin);
     });
 
@@ -34,7 +34,7 @@ found in the LICENSE file.
     });
 
     test('add event listeners', (done) => {
-      sandbox.stub(contextStub, 'on', (eventName) => {
+      sandbox.stub(pluginStub, 'on', (eventName) => {
         assert.equal(eventName, 'showchange');
         done();
       });
@@ -42,7 +42,7 @@ found in the LICENSE file.
     });
 
     test('load element', (done) => {
-      sandbox.stub(contextStub, 'url', (path) => {
+      sandbox.stub(pluginStub, 'url', (path) => {
         return 'https://www.fakedoors.com' + path;
       });
       sandbox.stub(Polymer.Base, 'importHref', (url, resolve, reject) => {
@@ -79,7 +79,7 @@ found in the LICENSE file.
       const el = {};
       sandbox.stub(document, 'createElement', () => el);
       plugin.createElement();
-      assert.deepEqual(el.pluginContext, contextStub);
+      assert.deepEqual(el.plugin, pluginStub);
       assert.equal(el.baseUrl,
           'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1');
     });

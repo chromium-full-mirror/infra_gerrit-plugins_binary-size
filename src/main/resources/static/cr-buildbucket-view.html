@@ -89,7 +89,7 @@ found in the LICENSE file.
           on-close="_handleChooseTryJobsClose"></cr-tryjob-picker>
     </gr-overlay>
     <cr-buildbucket-client id="client"
-        base-url=[[baseUrl]]
+        base-url="[[baseUrl]]" plugin="[[plugin]]"
         on-auth-change="_handleAuthChange"></cr-buildbucket-client>
   </template>
   <script src="cr-buildbucket-view.js"></script>

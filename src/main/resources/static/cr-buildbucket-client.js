@@ -24,6 +24,7 @@
 
     properties: {
       baseUrl: String,
+      plugin: Object,
 
       _sharedAuthState: {
         type: Object,
@@ -178,37 +179,43 @@
      * gapi.auth library and initialize it. When completed, the state of this
      * element is updated.
      *
+     * Note: the gapi library shares state between clients, so if this library
+     * is used by another plugin, there may be unexpected results.
+     *
      * @return {Promise} Resolves upon completion.
      */
     _configureOAuthLibrary() {
-      if (!this._isSignedIn() || this._sharedAuthState[OAUTH_CONFIGURED]) {
-        return Promise.resolve();
-      }
-
-      return new Promise((resolve) => {
-        // gapi.config is available in 'config_min', not 'config'.
-        gapi.load('config_min', resolve);
-      }).then(() => {
-        return this._getOAuthConfig();
-      }).then((config) => {
-        if (config.hasOwnProperty('auth_url') && config['auth_url']) {
-          gapi.config.update('oauth-flow/authUrl', config['auth_url']);
+      return this.plugin.restApi().getLoggedIn().then((loggedIn) => {
+        // No need to configure OAuth if no user is logged in, or if it's
+        // already configured.
+        if (!loggedIn || this._sharedAuthState[OAUTH_CONFIGURED]) {
+          return Promise.resolve();
         }
-        if (config.hasOwnProperty('proxy_url') && config['proxy_url']) {
-          gapi.config.update('oauth-flow/proxyUrl', config['proxy_url']);
-        }
-        this._sharedAuthState[OAUTH_CLIENT_ID] = config['client_id'];
-        this._sharedAuthState[OAUTH_EMAIL] = config['email'];
 
         return new Promise((resolve) => {
-          // Loading auth has a side-effect. The URLs should be set before
-          // loading it.
-          gapi.load('auth', () => { gapi.auth.init(resolve); });
+          gapi.load('config_min', resolve);
+        }).then(() => {
+          return this._getOAuthConfig();
+        }).then((config) => {
+          if (config.hasOwnProperty('auth_url') && config['auth_url']) {
+            gapi.config.update('oauth-flow/authUrl', config['auth_url']);
+          }
+          if (config.hasOwnProperty('proxy_url') && config['proxy_url']) {
+            gapi.config.update('oauth-flow/proxyUrl', config['proxy_url']);
+          }
+          this._sharedAuthState[OAUTH_CLIENT_ID] = config['client_id'];
+          this._sharedAuthState[OAUTH_EMAIL] = config['email'];
+
+          return new Promise((resolve) => {
+            // Loading auth has a side-effect. The URLs should be set before
+            // loading it.
+            gapi.load('auth', () => { gapi.auth.init(resolve); });
+          });
+        }).then(() => {
+          this._sharedAuthState[OAUTH_CONFIGURED] = true;
+        }).catch(() => {
+          this._sharedAuthState[OAUTH_CONFIGURED] = false;
         });
-      }).then(() => {
-        this._sharedAuthState[OAUTH_CONFIGURED] = true;
-      }).catch(() => {
-        this._sharedAuthState[OAUTH_CONFIGURED] = false;
       });
     },
 

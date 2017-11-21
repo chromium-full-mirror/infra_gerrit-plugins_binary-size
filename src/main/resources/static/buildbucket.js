@@ -12,24 +12,24 @@
     /**
      * Create a plugin instance without yet initializing things.
      *
+     * Documentation for Plugin argument: https://goo.gl/6nfYna.
      *
-     * @param {Plugin} gerritPlugin An object used to contain the plugin
-     *    Schema for Plugin: https://goo.gl/6nfYna.
+     * @param {Plugin} plugin The JavaScript API for Gerrit plugins.
      */
-    constructor(gerritPlugin) {
-      this._gerritPlugin = gerritPlugin;
+    constructor(plugin) {
+      this._plugin = plugin;
       this._element = null;
     }
 
     addEventListeners() {
-      this._gerritPlugin.on('showchange', this.handleShowChange.bind(this));
+      this._plugin.on('showchange', this.handleShowChange.bind(this));
     }
 
     /** @return {Promise} Resolves when the element is loaded. */
     loadElement() {
       return new Promise((resolve, reject) => {
         Polymer.Base.importHref(
-            this._gerritPlugin.url(ELEMENT), resolve, reject);
+            this._plugin.url(ELEMENT), resolve, reject);
       });
     }
 
@@ -61,7 +61,7 @@
     /** @return {Element} A newly-created cr-buildbucket-view element. */
     createElement() {
       const el = document.createElement('cr-buildbucket-view');
-      el.pluginContext = this._gerritPlugin;
+      el.plugin = this._plugin;
       el.baseUrl = BASE_URL;
       return el;
     }
@@ -86,7 +86,7 @@
   // Gerrit may not be defined (say, in a test environment).
   if (window.Gerrit) {
     Gerrit.install(self => {
-      // Currently only supported in PolyGerrit.
+      // Only supported in PolyGerrit.
       if (!window.Polymer) { return; }
 
       const plugin = new BuildBucketPlugin(self);

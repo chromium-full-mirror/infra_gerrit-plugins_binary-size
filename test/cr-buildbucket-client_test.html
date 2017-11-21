@@ -27,20 +27,26 @@ found in the LICENSE file.
 <script>
   suite('cr-buildbucket-client basic tests', () => {
     let element;
-    let otherInstance;
+    let otherElement;
     let sandbox;
+    let pluginStub;
 
     setup(() => {
       element = fixture('instanceOne');
-      otherInstance = fixture('instanceTwo');
+      otherElement = fixture('instanceTwo');
       sandbox = sinon.sandbox.create();
-
+      pluginStub = {
+        restApi() {
+          return {getLoggedIn: () => Promise.resolve(true)};
+        },
+      };
+      element.plugin = pluginStub;
+      otherElement.plugin = pluginStub;
       sandbox.stub(gapi, 'load', (_, resolve) => { resolve(); });
       gapi.auth = {
         init: () => { throw Error('should be stubbed'); },
         authorize: () => { throw Error('should be stubbed'); },
       };
-      sandbox.stub(element, '_isSignedIn', () => true);
     });
 
     teardown(() => {
@@ -78,7 +84,7 @@ found in the LICENSE file.
           assert.equal(oauthConfigStub.callCount, 1);
           [
             element._sharedAuthState,
-            otherInstance._sharedAuthState,
+            otherElement._sharedAuthState,
           ].forEach((sharedState) => {
             assert.isTrue(sharedState['oauth_configured']);
             assert.equal(sharedState['oauth_client_id'], 'test_client_id');
@@ -119,7 +125,7 @@ found in the LICENSE file.
           assert.equal(refreshTokenStub.callCount, 1);
           [
             element._sharedAuthState,
-            otherInstance._sharedAuthState,
+            otherElement._sharedAuthState,
           ].forEach((sharedState) => {
             assert.deepEqual(sharedState['oauth_token'], TOKEN);
           });
