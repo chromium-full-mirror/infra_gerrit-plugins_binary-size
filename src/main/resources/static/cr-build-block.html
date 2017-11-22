@@ -44,6 +44,7 @@ found in the LICENSE file.
       .build .title::before {
         background-position: center;
         background-repeat: no-repeat;
+        background-size: 12px;
         content: ' ';
         display: block;
         height: 1em;
@@ -74,7 +75,7 @@ found in the LICENSE file.
       }
       .build.started .title::before,
       .build.scheduled .title::before {
-        background-image: url('images/started.svg');
+        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/more_horiz_black_18dp.png");
       }
 
       /* Success */
@@ -82,7 +83,7 @@ found in the LICENSE file.
         background-color: #8bc34a;
       }
       .build.success .title::before {
-        background-image: url('images/success.svg');
+        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/check_black_18dp.png");
       }
 
       /* Failure */
@@ -94,7 +95,7 @@ found in the LICENSE file.
         color: #fff;
       }
       .build.failure .title::before {
-        background-image: url('images/failure.svg');
+        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/close_black_18dp.png");
       }
 
       /* Infra failure, Canceled */
@@ -103,10 +104,10 @@ found in the LICENSE file.
         background-color: #ba68c8;
       }
       .build.infra-failure .title::before {
-        background-image: url('images/infra-failure.svg');
+        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/error_outline_black_18dp.png");
       }
       .build.canceled .title::before {
-        background-image: url('images/canceled.svg');
+        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/do_not_disturb_black_18dp.png");
       }
     </style>
     <template is="dom-repeat" items="[[groupBuilds(builds, groupLuci)]]" as="group">
