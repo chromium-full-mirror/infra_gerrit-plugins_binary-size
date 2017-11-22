@@ -60,24 +60,14 @@
     /**
      * Fetch the config object for this project.
      *
-     * @param {string} projectName Gerrit project name.
-     * @param {string} pluginName Plugin name.
+     * @param {string} project Gerrit project name.
+     * @param {string} plugin Plugin name.
      * @return {Promise} Resolves to the fetched config object.
      */
-    getConfig(projectName, pluginName) {
-      const configURL = '/projects/' + encodeURIComponent(projectName) + '/' +
-          encodeURIComponent(pluginName) + '~config';
-      const opts = {credentials: 'same-origin'};
-      return fetch(configURL, opts).then((response) => {
-        if (!response.ok) {
-          console.error(
-              'Failed to fetch project config at', configURL,
-              '- got status text:', response.statusText);
-          return {};
-        }
-
-        return this._getResponseObject(response);
-      });
+    getConfig(project, plugin) {
+      return this.plugin.restApi().get(
+          `/projects/${encodeURIComponent(project)}/` +
+          `${encodeURIComponent(plugin)}~config`);
     },
 
     /**
@@ -225,25 +215,7 @@
      * @return {Promise} Resolves to a token object.
      */
     _getOAuthConfig() {
-      const authConfigURL = '/accounts/self/oauthconfig';
-      const opts = {
-        headers: new Headers({'Accept': 'application/json'}),
-        credentials: 'same-origin',
-      };
-      return fetch(authConfigURL, opts).then((response) => {
-        if (!response.ok) {
-          console.error(
-              'Failed to fetch auth config at', authConfigURL,
-              '- got status text:', response.statusText);
-          if (response.body && response.body.then) {
-            return response.body.then((text) => {
-              return Promise.reject(text);
-            });
-          }
-          return Promise.reject(response.statusText);
-        }
-        return this._getResponseObject(response);
-      });
+      return this.plugin.restApi().get('/accounts/self/oauthconfig');
     },
 
     /**
