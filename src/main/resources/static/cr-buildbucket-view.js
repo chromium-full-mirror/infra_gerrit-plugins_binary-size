@@ -5,13 +5,18 @@
   'use strict';
 
   const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
+  const BASE_URL = 'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1';
+
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
   Polymer({
     is: 'cr-buildbucket-view',
 
     properties: {
-      baseUrl: String,
+      baseUrl: {
+        type: String,
+        value: BASE_URL,
+      },
       plugin: Object,
       projectName: String,
       change: Object,
@@ -58,17 +63,7 @@
 
     attached() {
       this.listen(document, 'visibilitychange', '_handleVisibilityChange');
-    },
-
-    detached() {
-      this.unlisten(document, 'visibilitychange', '_handleVisibilityChange');
-      window.clearTimeout(this._updateTimeoutID);
-
-      // Because a reference to this element is maintained in buildbucket.js,
-      // these properties should be cleared so that stale builds from other
-      // changes are not shown while the new element is reloaded.
-      this._builds = [];
-      this._expBuilds = [];
+      this.reload();
     },
 
     /**
@@ -78,7 +73,6 @@
      */
     reload() {
       this._loading = true;
-      window.clearTimeout(this._updateTimeoutID);
 
       const pluginName = this.plugin.getPluginName();
       const project = this.change.project;
