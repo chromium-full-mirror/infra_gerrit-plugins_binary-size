@@ -166,11 +166,8 @@
      * Use the gapi library to configure OAuth if necessary.
      *
      * This involves fetching the OAuth config from Gerrit, then loading the
-     * gapi.auth library and initialize it. When completed, the state of this
+     * gapi.auth library and initializing it. When completed, the state of this
      * element is updated.
-     *
-     * Note: the gapi library shares state between clients, so if this library
-     * is used by another plugin, there may be unexpected results.
      *
      * @return {Promise} Resolves upon completion.
      */
@@ -183,6 +180,13 @@
         }
 
         return new Promise((resolve) => {
+          // The gapi library shares state between clients, so if this library
+          // is used by another plugin, there may be unexpected results;
+          // thus log a warning so that we can easily check if this happens.
+          if (gapi.config && gapi.config.get()) {
+            console.warn('gapi config loaded twice, gapi.config.get() =>',
+                         gapi.config.get());
+          }
           gapi.load('config_min', resolve);
         }).then(() => {
           return this._getOAuthConfig();
