@@ -33,6 +33,13 @@
         type: Boolean,
         value: false,
       },
+      builderTimes: {
+        type: Object,
+      },
+      showTime: {
+        type: Boolean,
+        value: false,
+      },
     },
 
     /**
@@ -129,6 +136,80 @@
           }
       }
       return '';
+    },
+
+    /**
+     * For a given build, should progress be shown?
+     *
+     * @param {Object} build The build object from buildbucket.
+     * @param {string} builder The name of the builder.
+     * @returns {Boolean}
+     */
+    _showBuildProgress(build, builder, builderTimes) {
+      return Boolean(build.status === BuildStatus.STARTED &&
+        builderTimes &&
+        builderTimes[builder]);
+    },
+
+    /**
+     * Get build progress on a scale of 0 to 100.
+     *
+     * @param {Object} build The build object from buildbucket.
+     * @param {string} builder The name of the builder.
+     * @returns {Number}
+     */
+    _getBuildPercentage(build, builder, builderTimes) {
+      if (!this._showBuildProgress(build, builder, builderTimes)) {
+        return 0;
+      }
+      const averageDuration = builderTimes[builder];
+      const duration = build.utcnow_ts - build.created_ts;
+      const percent = Math.round(100 * duration / averageDuration);
+      return Math.min(percent, 100);
+    },
+
+    /**
+     * Get a human readable description of the build timing for this build.
+     *
+     * @param {Object} build The build object from buildbucket.
+     * @param {string} builder The name of the builder.
+     * @returns {string}
+     */
+    _getTimingDescription(build, builder, builderTimes) {
+      if (!this._showBuildProgress(build, builder, builderTimes)) {
+        return '';
+      }
+
+      const averageDuration = builderTimes[builder];
+      const duration = build.utcnow_ts - build.created_ts;
+      const percentage = Math.round(100 * duration / averageDuration);
+      const eta = Math.round((averageDuration - duration) / 1e6);
+
+      // Format a number of seconds into a human readable string.
+      function formatSeconds(seconds) {
+        if (seconds <= 60) {
+          return `${seconds}s`;
+        }
+
+        // Left pad numbers with zeros to 2 digits.
+        const leftPad = n => n.toString().padStart(2, '0');
+
+        let minutes = Math.floor(seconds / 60);
+        seconds %= 60;
+        if (minutes < 60) {
+          return `${minutes}:${leftPad(seconds)}`;
+        } else {
+          const hours = Math.floor(minutes / 60);
+          minutes %= 60;
+          return `${hours}:${leftPad(minutes)}:${leftPad(seconds)}`;
+        }
+      }
+
+      if (duration > averageDuration) {
+        return `${formatSeconds(-eta)} longer than average.`;
+      } else {
+        return `${percentage}%, estimated ${formatSeconds(eta)} remaining.`;
+      }
     },
   });
 })();

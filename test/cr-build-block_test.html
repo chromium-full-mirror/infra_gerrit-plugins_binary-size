@@ -36,14 +36,17 @@ found in the LICENSE file.
     const BUILDS = [
       {
         bucket: 'master.tryserver.chromium.linux',
+        status: 'STARTED',
         tags: ['builder:Infra Linux Trusty 32 Tester'],
       },
       {
         bucket: 'luci.chromium.try',
+        status: 'COMPLETED',
         tags: ['builder:Infra Linux Trusty 32 Tester'],
       },
       {
         bucket: 'master.tryserver.chromium.linux',
+        status: 'COMPLETED',
         tags: ['builder:Infra Linux Trusty 64 Tester'],
       },
     ];
@@ -84,6 +87,68 @@ found in the LICENSE file.
           builds: [BUILDS[2]],
         },
       ]);
+    });
+
+    test('showing build progress', () => {
+      const builder = 'Infra Linux Trusty 32 Tester';
+      // Build started and builder average available.
+      assert(element._showBuildProgress(BUILDS[0], builder, {[builder]: 1234}));
+      // Builder not started but builder average available.
+      assert(!element._showBuildProgress(BUILDS[1], builder, {[builder]: 1234}));
+      // Build started but builder average not available.
+      assert(!element._showBuildProgress(BUILDS[0], builder, {}));
+      assert(!element._showBuildProgress(BUILDS[0], builder, null));
+    });
+
+    test('calculating build percentage', () => {
+      const builder = 'Infra Linux Trusty 32 Tester';
+      const builderTimes = { [builder]: 1000e6 };
+      const build = { status: 'STARTED', created_ts: 500e6, utcnow_ts: 500e6 };
+      // Build just starting.
+      assert.equal(0, element._getBuildPercentage(build, builder, builderTimes));
+      // Build 3/4 complete.
+      build.utcnow_ts += 750e6;
+      assert.equal(75, element._getBuildPercentage(build, builder, builderTimes));
+      // Build taking longer than expected.
+      build.utcnow_ts += 500e6;
+      assert.equal(100, element._getBuildPercentage(build, builder, builderTimes));
+    });
+
+    test('calculating timing description', () => {
+      const builder = 'Infra Linux Trusty 32 Tester';
+      const builderTimes = { [builder]: 600e6 };
+      const build = { status: 'STARTED', created_ts: 500e6, utcnow_ts: 500e6 };
+      // Build just starting.
+      assert.equal('0%, estimated 10:00 remaining.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // After one second.
+      build.utcnow_ts += 1e6;
+      assert.equal('0%, estimated 9:59 remaining.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // After another 50 seconds.
+      build.utcnow_ts += 50e6;
+      assert.equal('9%, estimated 9:09 remaining.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // One minute left.
+      build.utcnow_ts = build.created_ts + builderTimes[builder] - 60e6;
+      assert.equal('90%, estimated 60s remaining.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // One second left.
+      build.utcnow_ts += 59e6;
+      assert.equal('100%, estimated 1s remaining.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // One second longer than expected.
+      build.utcnow_ts += 2e6;
+      assert.equal('1s longer than average.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // Another 10 seconds.
+      build.utcnow_ts += 10e6;
+      assert.equal('11s longer than average.',
+        element._getTimingDescription(build, builder, builderTimes));
+      // Another 60 seconds.
+      build.utcnow_ts += 60e6;
+      assert.equal('1:11 longer than average.',
+        element._getTimingDescription(build, builder, builderTimes));
     });
   });
 </script>

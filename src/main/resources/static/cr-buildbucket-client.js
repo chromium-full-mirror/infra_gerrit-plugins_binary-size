@@ -80,6 +80,8 @@
     getBuilds(buildTags) {
       const buildFields = [
         'bucket',
+        'completed_ts',
+        'created_ts',
         'failure_reason',
         'id',
         'parameters_json',
@@ -87,19 +89,47 @@
         'status',
         'tags',
         'url',
+        'utcnow_ts',
       ];
       const baseBuildUrl = this.baseUrl +
           '/search' +
           '?max_builds=500' +
-          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
-          '&tag=';
+          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')';
 
       const promises = [];
       for (let i = 0; i < buildTags.length; i++) {
-        promises.push(this._fetchWithTags(baseBuildUrl, buildTags[i]));
+        const url = `${baseBuildUrl}&tag=${encodeURIComponent(buildTags[i])}`;
+        promises.push(this._fetchBuilds(url));
       }
       return Promise.all(promises).then((responses) => {
         return responses.reduce((acc, val) => acc.concat(val.builds || []), []);
+      });
+    },
+
+    /**
+     * Fetch the average build time of recent successful builds for a
+     * particular builder.
+     *
+     * @param {string} builder The name of the builder.
+     * @returns {Promise} Resolves to the average time in microseconds or 0.
+     */
+    getAverageBuilderTime(builder) {
+      const url = this.baseUrl +
+          '/search' +
+          '?max_builds=10' +
+          '&result=SUCCESS' +
+          `&tag=builder:${builder}` +
+          '&fields=builds(created_ts,completed_ts)';
+
+      return this._fetchBuilds(url).then((result) => {
+        if (!result.builds || !result.builds.length) {
+          return Promise.reject(`No successful builds found for ${builder}`);
+        }
+        let totalTime = 0;
+        for (const build of result.builds) {
+          totalTime += parseInt(build.completed_ts) - parseInt(build.created_ts);
+        };
+        return totalTime / result.builds.length;
       });
     },
 
@@ -122,14 +152,12 @@
     },
 
     /**
-     * Fetch builds from Buildbucket with the given tag.
+     * Fetch builds from Buildbucket.
      *
-     * @param {string} baseBuildUrl URL fragment without tag string.
-     * @param {string} buildTag Tag used to query Buildbucket for builds.
+     * @param {string} url Buildbucket API URL.
      * @return {Promise} Resolves to an object with the property "builds".
      */
-    _fetchWithTags(baseBuildUrl, buildTag) {
-      const url = baseBuildUrl + encodeURIComponent(buildTag);
+    _fetchBuilds(url) {
       const headers = new Headers();
       const accessToken = this._getSharedAccessToken();
       if (accessToken) {
