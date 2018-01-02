@@ -63,6 +63,10 @@
 
     attached() {
       this.listen(document, 'visibilitychange', '_handleVisibilityChange');
+      if (!this.change) {
+        console.warn('element attached without change property set.');
+        return;
+      }
       this.reload();
     },
 
