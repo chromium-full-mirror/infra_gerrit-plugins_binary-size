@@ -74,6 +74,7 @@
      * Fetch a list of builds from the Buildbucket server.
      *
      * @param {string[]} buildTags Tags used to query the Buildbucket service.
+     * Returned builds will have any of the tags, not necessarily all of them.
      * @return {Promise} Resolves to an object with a "builds" property.
      */
     getBuilds(buildTags) {
