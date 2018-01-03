@@ -244,6 +244,7 @@
     /** Reset the state of the picker element. */
     _reset() {
       this._clientOperationId = null;
+      this._filter = '';
       this._selectedBuilds = {__lastUpdated: 0};
       this._uncheckAllBoxes();
     },
@@ -263,8 +264,8 @@
 
     _handleCancelTap(e) {
       e.preventDefault();
-      this._reset();
       this.fire('close', null, {bubbles: false});
+      this._reset();
     },
   });
 })();
