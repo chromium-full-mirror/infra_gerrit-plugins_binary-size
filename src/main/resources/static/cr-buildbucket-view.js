@@ -84,7 +84,11 @@
       return this.$.client.getConfig(project, pluginName).then((config) => {
           this._pluginConfig = config;
         }).then(() => {
-          this._refreshBuilds().then(() => { this._loading = false; });
+          if (this._pluginConfig.buckets > 0) {
+            this._refreshBuilds().then(() => { this._loading = false; });
+          } else {
+            console.log('Buildbucket plugin not configured for this project.');
+          }
         });
     },
 
