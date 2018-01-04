@@ -26,6 +26,16 @@ found in the LICENSE file.
 
     setup(() => {
       element = fixture('basic');
+      pluginStub = {
+        getPluginName() {return 'buildbucket'},
+        restApi() {
+          return {getLoggedIn: () => Promise.resolve(true)};
+        },
+      };
+      element.plugin = pluginStub;
+      element.change = {
+        project: 'project-foo',
+      }
       sandbox = sinon.sandbox.create();
     });
 
@@ -90,6 +100,26 @@ found in the LICENSE file.
       };
 
       assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
+    });
+
+    test('disabled after reload when no buckets are configured', (done) => {
+      sandbox.stub(element.$.client, 'getConfig',
+          () => Promise.resolve({buckets: []}));
+      element.reload().then(() => {
+        assert.isTrue(element._loading);
+        done();
+      }).catch((err) => { done(err); });
+    });
+
+    test('enabled after reload when buckets are configured', (done) => {
+      sandbox.stub(element.$.client, 'getConfig',
+          () => Promise.resolve({
+            'buckets': [{name: 'master.bucket', builders: ['b']},
+          ]}));
+      element.reload().then(() => {
+        assert.isFalse(element._loading);
+        done();
+      }).catch((err) => { done(err); });
     });
   });
 </script>
