@@ -49,9 +49,12 @@ bazel build plugins/buildbucket && \
 
 ### To use with the polygerrit-ui server against live data
 
+Use the script run-with-prod-data.sh; this creates a temporary directory
+with the plugin source in the expected layout and then invokes
+`polygerrit-ui/run-server.sh`. Example invocation:
+
 ```
-./polygerrit-ui/run-server.sh -host chromium-review.googlesource.com -plugins
-/path/to/buildbucket/src/main/resources/static
+GERRIT=~/gerrit ./run-with-prod-data.sh
 ```
 
 ### Testing
