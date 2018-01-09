@@ -26,8 +26,11 @@
         type: Array,
         computed: '_computeValidPatchNums(change, revision._number)',
       },
-      _builds: Array,
       _pluginConfig: Object,
+      _builds: {
+        type: Array,
+        value() { return []; },
+      },
       _expBuilds: {
         type: Array,
         value() { return []; },
