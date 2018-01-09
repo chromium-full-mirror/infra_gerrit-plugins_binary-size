@@ -47,7 +47,7 @@ found in the LICENSE file.
         color: rgba(0, 0, 0, .7);
       }
     </style>
-    <div hidden$="[[_loading]]">
+    <div hidden$="[[!_displayed(_pluginConfig.buckets, _builds, _expBuilds)]]">
       <div class="header container">
         <div class="container">
           <h3 class="label">[[_computeTitleText(_builds)]]</h3>

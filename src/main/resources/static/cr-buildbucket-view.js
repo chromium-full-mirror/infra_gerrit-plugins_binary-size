@@ -37,10 +37,6 @@
         computed: '_computeBuildTags(_pluginConfig, change._number, ' +
             '_validPatchNums)',
       },
-      _loading: {
-        type: Boolean,
-        value: false,
-      },
       _loggedIn: {
         type: Boolean,
         value: false,
@@ -86,20 +82,23 @@
      * @return {Promise} Resolves upon completion.
      */
     reload() {
-      this._loading = true;
-
       const pluginName = this.plugin.getPluginName();
       const project = this.change.project;
 
       return this.$.client.getConfig(project, pluginName).then((config) => {
-          this._pluginConfig = config;
-        }).then(() => {
-          if (this._pluginConfig.buckets.length > 0) {
-            return this._refreshBuilds().then(() => { this._loading = false;});
-          } else {
-            console.log('Buildbucket plugin not configured for this project.');
-          }
-        });
+        this._pluginConfig = config;
+        if (!config) {
+          console.log('Buildbucket plugin not configured for this project.');
+        }
+      }).then(() => {
+        return this._refreshBuilds();
+      });
+    },
+
+    _displayed(buckets, builds, expBuilds) {
+      return (buckets && buckets.length > 0)
+        || (builds && builds.length > 0)
+        || (expBuilds && expBuilds.length > 0);
     },
 
     _handleAuthChange(e) {

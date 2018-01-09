@@ -102,24 +102,19 @@ found in the LICENSE file.
       assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
     });
 
-    test('disabled after reload when no buckets are configured', (done) => {
-      sandbox.stub(element.$.client, 'getConfig',
-          () => Promise.resolve({buckets: []}));
-      element.reload().then(() => {
-        assert.isTrue(element._loading);
-        done();
-      }).catch((err) => { done(err); });
+    test('_displayed returns true when there are buckets', () => {
+      assert.isTrue(element._displayed([{name: 'm.b', builders: ['b']}], [], []));
     });
 
-    test('enabled after reload when buckets are configured', (done) => {
-      sandbox.stub(element.$.client, 'getConfig',
-          () => Promise.resolve({
-            'buckets': [{name: 'master.bucket', builders: ['b']},
-          ]}));
-      element.reload().then(() => {
-        assert.isFalse(element._loading);
-        done();
-      }).catch((err) => { done(err); });
+    test('_displayed returns true when there are builds', () => {
+      assert.isTrue(element._displayed(null, [{tags: ['builder:b']}], []));
+      assert.isTrue(element._displayed([], [{tags: ['builder:b']}], []));
+      assert.isTrue(element._displayed([], [], [{tags: ['builder:b']}]));
+    });
+
+    test('_displayed returns false when there are no builds or buckets', () => {
+      assert.isFalse(element._displayed([], [], []));
+      assert.isFalse(element._displayed(null, [], []));
     });
   });
 </script>
