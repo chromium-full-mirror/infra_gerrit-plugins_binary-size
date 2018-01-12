@@ -180,11 +180,6 @@
       });
     },
 
-    _isSignedIn() {
-      // TODO(andybons): Use Gerrit.isSignedIn() once it's available.
-      return document.cookie.indexOf('XSRF_TOKEN=') !== -1;
-    },
-
     _getSharedAccessToken() {
       const token = this._sharedAuthState[OAUTH_TOKEN];
       if (!token) { return null; }
