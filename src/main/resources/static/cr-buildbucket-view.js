@@ -4,7 +4,7 @@
 (function() {
   'use strict';
 
-  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
+  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 10;
   const BASE_URL = 'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1';
 
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
