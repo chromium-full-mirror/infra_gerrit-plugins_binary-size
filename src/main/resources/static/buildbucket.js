@@ -4,15 +4,14 @@
 
 'use strict';
 
-if (window.Polymer) {
-  Gerrit.install((plugin) => {
-    const path = '/static/cr-buildbucket-view.html';
-    Polymer.Base.importHref(plugin.url(path), () => {
-      plugin.registerCustomComponent(
-          'change-view-integration', 'cr-buildbucket-view');
-    }, (err) => {
-      console.error(`Failed to load cr-buildbucket-view: ${err}`);
-    });
+Gerrit.install((plugin) => {
+  // Only supported in PolyGerrit.
+  if (!window.Polymer) { return; }
+  const path = '/static/cr-buildbucket-view.html';
+  Polymer.Base.importHref(plugin.url(path), () => {
+    plugin.registerCustomComponent(
+        'change-view-integration', 'cr-buildbucket-view');
+  }, (err) => {
+    console.error(`Failed to load cr-buildbucket-view: ${err}`);
   });
-}
-
+});
