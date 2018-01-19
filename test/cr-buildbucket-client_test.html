@@ -34,8 +34,6 @@ found in the LICENSE file.
     setup(() => {
       element = fixture('instanceOne');
       otherElement = fixture('instanceTwo');
-      element.baseUrl = 'https://www.example.com/';
-      otherElement.baseUrl = 'https://www.example.com/';
       sandbox = sinon.sandbox.create();
       pluginStub = {
         restApi() {
@@ -137,8 +135,8 @@ found in the LICENSE file.
     });
 
     test('get build results', (done) => {
-      sandbox.stub(element, '_fetchBuilds', (url) => Promise.resolve({
-        builds: ['build_' + new URL(url).searchParams.get('tag')],
+      sandbox.stub(element, '_fetchWithTags', (_, i) => Promise.resolve({
+        builds: ['build_' + i],
       }));
       element.getBuilds(['tag1', 'tag2']).then((builds) => {
         assert.deepEqual(builds, ['build_tag1', 'build_tag2']);

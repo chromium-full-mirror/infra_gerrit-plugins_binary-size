@@ -58,16 +58,6 @@
         value: DEFAULT_UPDATE_INTERVAL_MS,
       },
       _updateTimeoutID: Number,
-      // Array of names of builders in the started state.
-      _startedBuilders: {
-        type: Array,
-        value: () => [],
-      },
-      // Object mapping builder names to average build times in microseconds.
-      _builderTimes: {
-        type: Object,
-        value: () => ({}),
-      },
     },
 
     attached() {
@@ -138,7 +128,6 @@
     _updateBuilds(allBuilds) {
       const builds = [];
       const experimentalBuilds = [];
-      const startedBuilders = [];
       allBuilds.forEach((b) => {
         let params = {};
         try {
@@ -152,30 +141,11 @@
         } else {
           builds.push(b);
         }
-
-        if (b.status === 'STARTED') {
-          const builderTags = b.tags.filter(t => t.startsWith('builder:'));
-          for (const builderTag of builderTags) {
-            const builder = builderTag.substr(8);
-            if (!startedBuilders.includes(builder)) {
-              startedBuilders.push(builder);
-            }
-          }
-        }
       });
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       this._lastUpdate = new Date().toLocaleTimeString();
       this._builds = builds;
       this._expBuilds = experimentalBuilds;
-
-      for (const builder of startedBuilders) {
-        if (!this._startedBuilders.includes(builder)) {
-          // Newly started builder.
-          this._startedBuilders.push(builder);
-          this._averageBuildTime(builder)
-            .then((time) => this.set(['_builderTimes', builder], time));
-        }
-      }
     },
 
     _handleVisibilityChange(e) {
@@ -307,30 +277,5 @@
               '-' + Math.max(...validPatchNums) + ', ';
       }
     },
-
-    /**
-     * Calculate the average time for successful builds for a builder.
-     * Results are cached for 12 hours in localStorage.
-     *
-     * @param {string[]} builders List of builder tags.
-     * @returns {Promise} Promise of an object of average times.
-     */
-    _averageBuildTime(builder) {
-      const key = `builderAverageTime:${builder}`;
-      const cached = localStorage[key] ? JSON.parse(localStorage[key]) : null;
-      if (cached && cached.expiry > Date.now()) {
-        return Promise.resolve(cached.time);
-      }
-
-      // Cache missing or expired.
-      return this.$.client.getAverageBuilderTime(builder).then((average) => {
-        // Cache the result for 12 hours.
-        localStorage[key] = JSON.stringify({
-          time: average,
-          expiry: Date.now() + 1000 * 60 * 60 * 12,
-        });
-        return average;
-      });
-    }
   });
 })();

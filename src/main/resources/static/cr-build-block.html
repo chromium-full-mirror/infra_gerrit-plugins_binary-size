@@ -29,9 +29,6 @@ found in the LICENSE file.
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .build[data-show-progress] {
-        padding-left: 0.35em;
-      }
       .build:last-of-type {
         margin-right: 0;
         max-width: none;
@@ -44,7 +41,7 @@ found in the LICENSE file.
       .build .title:hover {
         text-decoration: underline;
       }
-      .build:not([data-show-progress]) .title::before {
+      .build .title::before {
         background-position: center;
         background-repeat: no-repeat;
         background-size: 12px;
@@ -55,17 +52,6 @@ found in the LICENSE file.
         position: absolute;
         margin-top: .25em;
         margin-left: -1.2em;
-      }
-
-      progress {
-        margin-top: .25em;
-        margin-right: .25em;
-        height: 12px;
-        width: 12px;
-      }
-
-      .build:not([data-show-progress]) progress {
-        display: none;
       }
 
       .luci-chip {
@@ -127,11 +113,7 @@ found in the LICENSE file.
     <template is="dom-repeat" items="[[groupBuilds(builds, groupLuci)]]" as="group">
       <div class="group">
         <template is="dom-repeat" items="[[group.builds]]" as="build">
-          <div class$="build [[_getBuildClass(build)]]"
-              data-show-progress$="[[_showBuildProgress(build, group.builder, builderTimes)]]">
-            <progress value="[[_getBuildPercentage(build, group.builder, builderTimes)]]" max="100"
-                alt$="[[_getTimingDescription(build, group.builder, builderTimes)]]"
-                title$="[[_getTimingDescription(build, group.builder, builderTimes)]]"></progress>
+          <div class$="build [[_getBuildClass(build)]]">
             <a class="title"
                aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
                href$="[[build.url]]" target="_blank">

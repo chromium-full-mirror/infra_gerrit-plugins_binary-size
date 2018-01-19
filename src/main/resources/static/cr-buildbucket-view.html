@@ -70,14 +70,12 @@ found in the LICENSE file.
       </div>
       <section class="builds">
         <cr-build-block builds="[[_builds]]"
-                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]"
-                        builder-times="[[_builderTimes]]">
+                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
         </cr-build-block>
       </section>
       <section class="builds" hidden$="[[!_showExpBuilds]]">
         <cr-build-block builds="[[_expBuilds]]"
-                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]"
-                        builder-times="[[_builderTimes]]">
+                        group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
         </cr-build-block>
       </section>
     </div>
