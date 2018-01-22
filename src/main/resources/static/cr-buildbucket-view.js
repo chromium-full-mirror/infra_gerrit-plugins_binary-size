@@ -39,6 +39,7 @@
         type: Array,
         computed: '_computeBuildTags(_pluginConfig, change._number, ' +
             '_validPatchNums)',
+        observer: '_refreshBuilds',
       },
       _loggedIn: {
         type: Boolean,
