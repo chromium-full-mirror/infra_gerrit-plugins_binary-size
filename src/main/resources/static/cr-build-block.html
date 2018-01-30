@@ -115,14 +115,16 @@ found in the LICENSE file.
         <template is="dom-repeat" items="[[group.builds]]" as="build">
           <div class$="build [[_getBuildClass(build)]]">
             <a class="title"
-               aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
-               href$="[[build.url]]" target="_blank">
-              [[group.builder]]</a>
-            <a hidden$="[[!group.isLuci]]"
-               class="luci-chip"
-               title="This build is powered by LUCI, not Buildbot. Click for more info."
-               href="https://chromium.googlesource.com/infra/infra/+/master/doc/users/services/about_luci.md"
-               >LUCI</a>
+                aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
+                href$="[[build.url]]" target="_blank">
+              [[group.builder]]
+            </a>
+            <a class="luci-chip"
+                hidden$="[[!group.isLuci]]"
+                title="This build is powered by LUCI, not Buildbot. Click for more info."
+                href="https://chromium.googlesource.com/infra/infra/+/master/doc/users/services/about_luci.md">
+              LUCI
+            </a>
           </div>
         </template>
       </div>
