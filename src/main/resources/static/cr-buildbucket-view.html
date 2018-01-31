@@ -83,11 +83,14 @@ found in the LICENSE file.
     </div>
     <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>
       <cr-tryjob-picker
+          autofocus
+          tabindex="-1"
           base-url="[[baseUrl]]"
           change="[[change]]"
           revision="[[revision]]"
           oauth-token="[[_oauthAccessToken]]"
           plugin-config="[[_pluginConfig]]"
+          on-focus="_handleChooseTryJobsFocus"
           on-close="_handleChooseTryJobsClose"></cr-tryjob-picker>
     </gr-overlay>
     <cr-buildbucket-client

@@ -257,6 +257,10 @@
       this.$.tryJobsPicker.open();
     },
 
+    _handleChooseTryJobsFocus(e) {
+      this.$.tryJobsPicker.querySelector('input[autofocus]').focus();
+    },
+
     _handleChooseTryJobsClose(e) {
       e.preventDefault();
       this.$.tryJobsPicker.close();
