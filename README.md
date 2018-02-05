@@ -39,12 +39,11 @@ caching period or need to restart the server.
 
 ### To use with the local testsite
 
+Use the script run-with-testsite.sh; this rebuilds the plugin with
+bazel, copies it over and restarts the local testsite. Example invocation:
+
 ```
-ln -s /path/to/buildbucket-plugin plugins/buildbucket
-bazel build plugins/buildbucket && \
-  rm -rf ../gerrit_testsite/plugins/buildbucket.jar && \
-  cp bazel-genfiles/plugins/buildbucket/buildbucket.jar ../gerrit_testsite/plugins/ && \
-  ../gerrit_testsite/bin/gerrit.sh restart
+GERRIT_DIR=~/gerrit GERRIT_TESTSITE_DIR=~/testsite ./run-with-testsite.sh
 ```
 
 ### To use with the polygerrit-ui server against live data
@@ -54,7 +53,7 @@ with the plugin source in the expected layout and then invokes
 `polygerrit-ui/run-server.sh`. Example invocation:
 
 ```
-GERRIT=~/gerrit ./run-with-prod-data.sh
+GERRIT_DIR=~/gerrit ./run-with-prod-data.sh
 ```
 
 ### Testing
