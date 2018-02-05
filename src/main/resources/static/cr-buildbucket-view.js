@@ -4,7 +4,7 @@
 (function() {
   'use strict';
 
-  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 10;
+  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
   const BASE_URL = 'https://cr-buildbucket.appspot.com/_ah/api/buildbucket/v1';
 
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
@@ -70,6 +70,17 @@
       this.reload();
     },
 
+    detached() {
+      this._clearUpdateTimeout();
+    },
+
+    _clearUpdateTimeout() {
+      if (this._updateTimeoutID) {
+        window.clearTimeout(this._updateTimeoutID);
+        this._updateTimeoutID = null;
+      }
+    },
+
     /**
      * Reset the state of the element and fetch and display builds.
      *
@@ -114,6 +125,7 @@
                   (1 + Math.random()) * this._updateIntervalMs * 2);
               console.error(err);
             }).then(() => {
+              this._clearUpdateTimeout();
               this._updateTimeoutID =
                   window.setTimeout(this._updateTimerFired.bind(this),
                       this._updateIntervalMs);
