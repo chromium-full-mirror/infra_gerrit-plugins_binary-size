@@ -14,7 +14,7 @@ import com.google.gerrit.extensions.webui.WebUiPlugin;
 public class BuildBucketModule extends RestApiModule {
   @Override
   protected void configure() {
-    DynamicSet.bind(binder(), WebUiPlugin.class).toInstance(new JavaScriptPlugin("buildbucket.js"));
+    DynamicSet.bind(binder(), WebUiPlugin.class).toInstance(new JavaScriptPlugin("buildbucket.html"));
 
     get(PROJECT_KIND, "config").to(GetConfig.class);
   }
