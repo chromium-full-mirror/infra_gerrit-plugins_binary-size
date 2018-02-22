@@ -89,7 +89,7 @@
         'url',
       ];
       const baseBuildUrl = this.baseUrl +
-          '/search' +
+          '/_ah/api/buildbucket/v1/search' +
           '?max_builds=500' +
           '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
           '&tag=';
@@ -114,7 +114,7 @@
         'Authorization': 'Bearer ' + this._getSharedAccessToken(),
         'Content-Type': 'application/json',
       });
-      return fetch(this.baseUrl + '/builds/batch', {
+      return fetch(this.baseUrl + '/_ah/api/buildbucket/v1/builds/batch', {
         method: 'PUT',
         headers,
         body: JSON.stringify(payload),
