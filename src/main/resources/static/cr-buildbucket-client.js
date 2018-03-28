@@ -201,7 +201,6 @@
         }).then(() => {
           this._sharedAuthState.oauth_configured = true;
         }).catch(() => {
-          // TODO(qyearsley): Remove this if not needed or never reached.
           this._sharedAuthState.oauth_configured = false;
         });
       });
