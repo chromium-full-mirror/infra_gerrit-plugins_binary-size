@@ -86,9 +86,12 @@ found in the LICENSE file.
             element._sharedAuthState,
             otherElement._sharedAuthState,
           ].forEach((sharedState) => {
-            assert.isTrue(sharedState['oauth_configured']);
-            assert.equal(sharedState['oauth_client_id'], 'test_client_id');
-            assert.equal(sharedState['oauth_email'], 'andybons@chromium.org');
+            assert.deepEqual(sharedState, {
+              oauth_client_id: 'test_client_id',
+              oauth_email: 'andybons@chromium.org',
+              oauth_configured: true,
+              oauth_token: null,
+            });
           });
           done();
         });
@@ -127,7 +130,12 @@ found in the LICENSE file.
             element._sharedAuthState,
             otherElement._sharedAuthState,
           ].forEach((sharedState) => {
-            assert.deepEqual(sharedState['oauth_token'], TOKEN);
+            assert.deepEqual(sharedState, {
+              oauth_client_id: 'test_client_id',
+              oauth_email: 'andybons@chromium.org',
+              oauth_configured: true,
+              oauth_token: TOKEN,
+            });
           });
           done();
         });
