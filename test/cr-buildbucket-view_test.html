@@ -52,12 +52,14 @@ found in the LICENSE file.
     });
 
     test('exponential backoff', (done) => {
+      assert.isNotOk(element._updateTimeoutID);
       sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
       sandbox.stub(element.$.client, 'getBuilds',
           () => Promise.reject('nope'));
       const timeoutMs = element._updateIntervalMs;
-      element._refreshBuilds().catch(() => {
+      element._refreshBuilds().then(() => {
         assert.isTrue(element._updateIntervalMs > 2 * timeoutMs);
+        assert.isOk(element._updateTimeoutID);
         done();
       });
     });

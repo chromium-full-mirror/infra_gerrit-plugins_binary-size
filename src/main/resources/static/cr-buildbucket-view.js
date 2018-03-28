@@ -111,7 +111,7 @@
     },
 
     /**
-     * Fetch builds from Buildbucket and update the element state.
+     * Fetch builds from Buildbucket, update view, and reset the timeout.
      *
      * @return {Promise} Resolves upon completion.
      */
@@ -123,7 +123,7 @@
             }).catch((err) => {
               this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
                   (1 + Math.random()) * this._updateIntervalMs * 2);
-              console.error(err);
+              console.warn(err);
             }).then(() => {
               this._clearUpdateTimeout();
               this._updateTimeoutID =
