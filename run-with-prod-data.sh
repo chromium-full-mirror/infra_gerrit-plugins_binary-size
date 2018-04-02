@@ -13,7 +13,7 @@ readonly SCRIPT_DIR=$(realpath "$(dirname "${0}")")
 readonly GERRIT_DIR=$(realpath "${GERRIT_DIR:-${SCRIPT_DIR}/../..}")
 readonly GERRIT_HOST="${GERRIT_HOST:-chromium-review.googlesource.com}"
 readonly PLUGIN_PATH=$(realpath --relative-to="$GERRIT_DIR" \
-    "$SCRIPT_DIR/src/main/resources/static/buidlbucket.html")
+    "$SCRIPT_DIR/src/main/resources/static/buildbucket.html")
 
 echo "Using ${SCRIPT_DIR} as Buildbucket plugin directory."
 echo "Using ${GERRIT_DIR} as Gerrit directory."
