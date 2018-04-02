@@ -20,16 +20,10 @@
       baseUrl: String,
       plugin: Object,
 
-      _sharedAuthState: {
-        type: Object,
-        // TODO(qyearsley): Change this, see https://crbug.com/826921
-        value: {  // Intentional to share the object across instances.
-          oauth_client_id: null,
-          oauth_configured: false,
-          oauth_email: null,
-          oauth_token: null,
-        },
-      },
+      _oauthClientId: String,
+      _oauthConfigured: Boolean,
+      _oauthEmail: String,
+      _oauthToken: Object,
     },
 
     /**
@@ -38,13 +32,13 @@
      * @return {Promise} Resolves when finished.
      */
     getOAuthToken() {
-      if (this._oauthTokenIsValid(this._sharedAuthState.oauth_token)) {
+      if (this._oauthTokenIsValid(this._oauthToken)) {
         return Promise.resolve();
       }
 
       return this._configureOAuthLibrary().then(() => {
         return this._refreshToken().then((token) => {
-          this._sharedAuthState.oauth_token = token;
+          this._oauthToken = token;
           this.fire('auth-change', {loggedIn: this._oauthTokenIsValid(token)});
         }).catch((err) => {
           this.fire('auth-change', {loggedIn: false});
@@ -148,9 +142,10 @@
     },
 
     _getSharedAccessToken() {
-      const token = this._sharedAuthState.oauth_token;
-      if (!token) { return null; }
-      return token.access_token;
+      if (!this._oauthToken) {
+        return null;
+      }
+      return this._oauthToken.access_token;
     },
 
     /**
@@ -168,7 +163,7 @@
       return this.plugin.restApi().getLoggedIn().then((loggedIn) => {
         // No need to configure OAuth if no user is logged in, or if it's
         // already configured.
-        if (!loggedIn || this._sharedAuthState.oauth_configured) {
+        if (!loggedIn || this._oauthConfigured) {
           return Promise.resolve();
         }
 
@@ -190,8 +185,8 @@
           if (config.hasOwnProperty('proxy_url') && config.proxy_url) {
             gapi.config.update('oauth-flow/proxyUrl', config.proxy_url);
           }
-          this._sharedAuthState.oauth_client_id = config.client_id;
-          this._sharedAuthState.oauth_email = config.email;
+          this._oauthClientId = config.client_id,
+          this._oauthEmail = config.email;
 
           return new Promise((resolve) => {
             // Loading auth has a side-effect. The URLs should be set before
@@ -199,9 +194,9 @@
             gapi.load('auth', () => { gapi.auth.init(resolve); });
           });
         }).then(() => {
-          this._sharedAuthState.oauth_configured = true;
+          this._oauthConfigured = true;
         }).catch(() => {
-          this._sharedAuthState.oauth_configured = false;
+          this._oauthConfigured = false;
         });
       });
     },
@@ -241,10 +236,10 @@
      */
     _refreshToken() {
       const opts = {
-        client_id: this._sharedAuthState.oauth_client_id,
+        client_id: this._oauthClientId,
+        login_hint: this._oauthEmail,
         immediate: true,
         scope: EMAIL_SCOPE,
-        login_hint: this._sharedAuthState.oauth_email,
       };
       return new Promise((resolve, reject) => {
         gapi.auth.authorize(opts, (token) => {

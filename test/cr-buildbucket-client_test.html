@@ -13,12 +13,7 @@ found in the LICENSE file.
 <link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
 <link rel="import" href="../src/main/resources/static/cr-buildbucket-client.html">
 
-<test-fixture id="instanceOne">
-  <template>
-    <cr-buildbucket-client></cr-buildbucket-client>
-  </template>
-</test-fixture>
-<test-fixture id="instanceTwo">
+<test-fixture id="test-fixture">
   <template>
     <cr-buildbucket-client></cr-buildbucket-client>
   </template>
@@ -27,13 +22,11 @@ found in the LICENSE file.
 <script>
   suite('cr-buildbucket-client basic tests', () => {
     let element;
-    let otherElement;
     let sandbox;
     let pluginStub;
 
     setup(() => {
-      element = fixture('instanceOne');
-      otherElement = fixture('instanceTwo');
+      element = fixture('test-fixture');
       sandbox = sinon.sandbox.create();
       pluginStub = {
         restApi() {
@@ -41,7 +34,6 @@ found in the LICENSE file.
         },
       };
       element.plugin = pluginStub;
-      otherElement.plugin = pluginStub;
       sandbox.stub(gapi, 'load', (_, resolve) => { resolve(); });
       gapi.auth = {
         init: () => { throw Error('should be stubbed'); },
@@ -82,17 +74,9 @@ found in the LICENSE file.
       element._configureOAuthLibrary().then(() => {
         element._configureOAuthLibrary().then(() => {
           assert.equal(oauthConfigStub.callCount, 1);
-          [
-            element._sharedAuthState,
-            otherElement._sharedAuthState,
-          ].forEach((sharedState) => {
-            assert.deepEqual(sharedState, {
-              oauth_client_id: 'test_client_id',
-              oauth_email: 'andybons@chromium.org',
-              oauth_configured: true,
-              oauth_token: null,
-            });
-          });
+          assert.equal(element._oauthClientId, 'test_client_id');
+          assert.equal(element._oauthEmail, 'andybons@chromium.org');
+          assert.equal(element._oauthConfigured, true);
           done();
         });
       }).catch((err) => { done(err); });
@@ -126,17 +110,7 @@ found in the LICENSE file.
         element.getOAuthToken().then(() => {
           assert.equal(configureStub.callCount, 1);
           assert.equal(refreshTokenStub.callCount, 1);
-          [
-            element._sharedAuthState,
-            otherElement._sharedAuthState,
-          ].forEach((sharedState) => {
-            assert.deepEqual(sharedState, {
-              oauth_client_id: 'test_client_id',
-              oauth_email: 'andybons@chromium.org',
-              oauth_configured: true,
-              oauth_token: TOKEN,
-            });
-          });
+          assert.equal(element._oauthToken, TOKEN);
           done();
         });
       }).catch((err) => { done(err); });
