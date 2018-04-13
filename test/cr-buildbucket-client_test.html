@@ -125,6 +125,32 @@ found in the LICENSE file.
         done();
       });
     });
+
+    test('_refreshToken resolves when authorize gives token', (done) => {
+      const token = {access_token: 'test_access_token'};
+      sandbox.stub(window.gapi.auth, 'authorize', (opts, callback) => {
+        callback(token);
+      });
+      element._refreshToken(100).then((value) => {
+        assert.deepEqual(value, token);
+        done();
+      });
+    });
+
+    test('_refreshToken rejects when authorize gives error', (done) => {
+      const token = {error: 'could not authorize'};
+      sandbox.stub(window.gapi.auth, 'authorize', (opts, callback) => {
+        callback(token);
+      });
+      element._refreshToken(100).catch((err) => done());
+    });
+
+    test('_refreshToken rejects when authorize times out', (done) => {
+      // In this test, we make it so that authorize never resolves,
+      // and the timeout is made smaller so that the test completes faster.
+      sandbox.stub(window.gapi.auth, 'authorize', () => new Promise(() => {}));
+      element._refreshToken(0).catch((err) => done());
+    });
   });
 </script>
 
