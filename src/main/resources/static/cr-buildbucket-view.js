@@ -149,7 +149,7 @@
           // this._buildTags are mutually exclusive, because each tag
           // represents one patchset of the CL.
           const allBuilds = Array.prototype.concat.apply([], buildArrays);
-          // TODO(nodir): resort concatenated array.
+          allBuilds.sort((a, b) => this.$.client.compareIds(a.id, b.id));
           this._updateBuilds(allBuilds);
         }).catch((err) => {
           this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,

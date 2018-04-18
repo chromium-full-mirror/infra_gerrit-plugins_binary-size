@@ -46,6 +46,15 @@ found in the LICENSE file.
       sandbox.restore();
     });
 
+    test('compare ids', () => {
+      assert.isBelow(element.compareIds('9999', '999'), 0);
+      assert.isAbove(element.compareIds('999', '9999'), 0);
+      assert.isBelow(element.compareIds('999', '998'), 0);
+      assert.isAbove(element.compareIds('998', '999'), 0);
+      assert.equal(element.compareIds('0', '0'), 0);
+      assert.equal(element.compareIds('999999999999', '999999999999'), 0);
+    });
+
     test('valid token', () => {
       const now = ~~(Date.now() / 1000);
       const expiration = (now + 3600) + '';

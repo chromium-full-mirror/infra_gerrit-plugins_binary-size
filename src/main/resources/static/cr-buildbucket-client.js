@@ -9,6 +9,26 @@
   Polymer({
     is: 'cr-buildbucket-client',
 
+    /** Compare build IDs by creation time. */
+    compareIds(a, b) {
+      // Build ids are monotonically decreasing.
+      //
+      // A buildbucket build id is a positive int64.
+      // This is too large for JavaScript numbers, we cannot just parse
+      // them to integers, so keep them as strings.
+      const d = b.length - a.length;
+      if (d != 0) {
+        return d;
+      }
+      if (a > b) {
+        return -1;
+      }
+      if (a < b) {
+        return 1;
+      }
+      return 0;
+    },
+
     /**
      * Fired when the auth state changes.
      *
