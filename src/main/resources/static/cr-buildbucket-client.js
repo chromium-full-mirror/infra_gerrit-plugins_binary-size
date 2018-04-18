@@ -61,36 +61,21 @@
     },
 
     /**
-     * Fetch a list of builds from the Buildbucket server.
+     * Search for Buildbucket builds given a criteria.
      *
-     * @param {string[]} buildTags Tags used to query the Buildbucket service.
-     * Returned builds will have any of the tags, not necessarily all of them.
-     * @return {Promise} Resolves to an object with a "builds" property.
+     * @param {Object|Array} query Build search query.
+     * See https://cr-buildbucket.appspot.com/_ah/api/explorer/#p/buildbucket/v1/buildbucket.search
+     * for possible keys.
+     *
+     * If there are multiple values for the same parameter, pass an array
+     * of arrays where each subarray is exactly two elements: param name and
+     * value. Example: [["tag", "a:b"], ["tag", "c:d"]].
+     * @return {Promise} Resolves to an Array of builds.
      */
-    getBuilds(buildTags) {
-      const buildFields = [
-        'bucket',
-        'failure_reason',
-        'id',
-        'parameters_json',
-        'result',
-        'status',
-        'tags',
-        'url',
-      ];
-      const baseBuildUrl = this.baseUrl +
-          '/_ah/api/buildbucket/v1/search' +
-          '?max_builds=500' +
-          '&fields=builds(' + encodeURIComponent(buildFields.join(',')) + ')' +
-          '&tag=';
-
-      const promises = [];
-      for (let i = 0; i < buildTags.length; i++) {
-        promises.push(this._fetchWithTags(baseBuildUrl, buildTags[i]));
-      }
-      return Promise.all(promises).then((responses) => {
-        return responses.reduce((acc, val) => acc.concat(val.builds || []), []);
-      });
+    searchBuilds(query) {
+      const path = '_ah/api/buildbucket/v1/search';
+      const q = new URLSearchParams(query);
+      return this._fetch('GET', path, q).then((res) => res.builds || []);
     },
 
     /**
@@ -100,6 +85,7 @@
      * @return {Promise} Resolves to a Response object.
      */
     sendTriggerBuildRequest(payload) {
+      // TODO(nodir): use this._fetch instead.
       const headers = new Headers({
         'Authorization': 'Bearer ' + this._getSharedAccessToken(),
         'Content-Type': 'application/json',
@@ -112,36 +98,58 @@
     },
 
     /**
-     * Fetch builds from Buildbucket with the given tag.
+     * Make a Buildbucket request.
      *
-     * @param {string} baseBuildUrl URL fragment without tag string.
-     * @param {string} buildTag Tag used to query Buildbucket for builds.
-     * @return {Promise} Resolves to an object with the property "builds".
+     * @param {string} method HTTP method.
+     * @param {Object} path URL path relative to this.baseURL.
+     * @param {string|URLSearchParams} [query=null] URL query.
+     * Either a falsy or a value with toString() method, e.g. a string or a
+     * URLSearchParams.
+     * @param {Object} [body=null] Request body for non-GET requests.
+     * @return {Promise} Resolves to parsed JSON response body.
      */
-    _fetchWithTags(baseBuildUrl, buildTag) {
-      const url = baseBuildUrl + encodeURIComponent(buildTag);
-      const headers = new Headers();
+    _fetch(method, path, query = null, body = null) {
+      if (path.startsWith('/')) {
+        throw new Error('path parameter must be relative');
+      }
+
+      const baseUrl = this.baseUrl.replace(/\/^/, '');
+      const qs = query ? query.toString() : '';
+      const url = `${baseUrl}/${path}?${qs}`;
+
+      const headers = new Headers({
+        'Accept': 'application/json',
+
+        // TODO(nodir): include version information crbug.com/gerrit/8791
+        'User-Agent': 'Gerrit-Buildbucket plugin',
+      });
+
       const accessToken = this._getSharedAccessToken();
       if (accessToken) {
         headers.set('Authorization', 'Bearer ' + accessToken);
       } else {
         console.log(`Making request with no bearer token to: ${url}`);
       }
-      const opts = {headers};
-      return fetch(url, opts).then((response) => {
+
+      if (body) {
+        headers.set('Content-Type', 'application/json');
+      }
+
+      return fetch(url, {headers}).then((response) => {
         if (!response.ok) {
           console.error(
-              'Failed to fetch build tag at', url,
-              '- got status text:', response.statusText);
+              `Buildbucket HTTP ${response.status}: ${method} ${path}`, query);
           if (response.body && response.body.then) {
-            return response.body.then((text) => {
-              return Promise.reject(text);
-            });
+            return response.body.then((text) => Promise.reject(text));
           }
           return Promise.reject(response.statusText);
         }
+
         return response.json();
-      });
+      }).then(
+        // Check for application-level errors.
+        (res) => res.error ? Promise.reject(res.error) : res
+      );
     },
 
     _getSharedAccessToken() {

@@ -34,6 +34,7 @@ found in the LICENSE file.
         },
       };
       element.plugin = pluginStub;
+      element.baseUrl = 'http://buildbucket.example.com';
       sandbox.stub(gapi, 'load', (_, resolve) => { resolve(); });
       gapi.auth = {
         init: () => { throw Error('should be stubbed'); },
@@ -116,12 +117,54 @@ found in the LICENSE file.
       }).catch((err) => { done(err); });
     });
 
-    test('get build results', (done) => {
-      sandbox.stub(element, '_fetchWithTags', (_, i) => Promise.resolve({
-        builds: ['build_' + i],
-      }));
-      element.getBuilds(['tag1', 'tag2']).then((builds) => {
-        assert.deepEqual(builds, ['build_tag1', 'build_tag2']);
+    test('search builds', (done) => {
+      const builds = [
+        {id: '1'},
+        {id: '1'},
+      ];
+
+      let actualUrl = null;
+      sandbox.stub(window, 'fetch', (url, opts) => {
+        actualUrl = url;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({builds}),
+        });
+      });
+      element.searchBuilds({bucket: 'x'}).then((actualBuilds) => {
+        assert.deepEqual(actualBuilds, builds);
+        assert.equal(
+            actualUrl,
+            ('http://buildbucket.example.com/' +
+             '_ah/api/buildbucket/v1/search?bucket=x'));
+        done();
+      });
+    });
+
+    test('fetch', (done) => {
+      let actualUrl = null;
+      let actualOpts = null;
+      let res = {a: 1};
+      sandbox.stub(window, 'fetch', (url, opts) => {
+        actualUrl = url;
+        actualOpts = opts;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(res),
+        });
+      });
+      element._fetch('POST', 'a/b', 'c=d', {body: 1}).then((actualRes) => {
+        assert.equal(actualUrl, 'http://buildbucket.example.com/a/b?c=d');
+
+        const headers = Array.from(actualOpts.headers.entries()).map(
+            ([k, v]) => `${k}: ${v}`);
+        headers.sort();
+        assert.deepEqual(headers, [
+          'accept: application/json',
+          'content-type: application/json',
+          'user-agent: Gerrit-Buildbucket plugin',
+        ]);
+        assert.deepEqual(actualRes, res);
         done();
       });
     });

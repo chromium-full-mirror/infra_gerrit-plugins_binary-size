@@ -24,6 +24,7 @@
 
       _validPatchNums: {
         type: Array,
+        // TODO(nodir): dedup change._number and revision._number.
         computed: '_computeValidPatchNums(change, revision._number)',
       },
       _pluginConfig: Object,
@@ -116,20 +117,50 @@
      * @return {Promise} Resolves upon completion.
      */
     _refreshBuilds() {
+      // These are the build fields that we actually need.
+      const buildFields = [
+        'bucket',
+        'failure_reason',
+        'id',
+        'parameters_json',
+        'result',
+        'status',
+        'tags',
+        'url',
+      ];
+      const buildSearchFields = `builds(${buildFields.join(',')})`;
+
+      if (this._buildTags.length == 0) {
+        return Promise.resolve();
+      }
+
       return this.$.client.getOAuthToken().then(() => {
-        return this.$.client.getBuilds(this._buildTags).then(
-            (allBuilds) => {
-              this._updateBuilds(allBuilds);
-            }).catch((err) => {
-              this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
-                  (1 + Math.random()) * this._updateIntervalMs * 2);
-              console.warn(err);
-            }).then(() => {
-              this._clearUpdateTimeout();
-              this._updateTimeoutID =
-                  window.setTimeout(this._updateTimerFired.bind(this),
-                      this._updateIntervalMs);
-            });
+        // Send a request for each build tag.
+        return Promise.all(
+          this._buildTags.map((tag) => this.$.client.searchBuilds({
+            max_builds: 500,
+            // Request a partial response.
+            fields: buildSearchFields,
+            tag,
+          }))
+        ).then((buildArrays) => {
+          // Concatenate builds in all responses.
+          // Assume that the builds in the response for each tag entry in
+          // this._buildTags are mutually exclusive, because each tag
+          // represents one patchset of the CL.
+          const allBuilds = Array.prototype.concat.apply([], buildArrays);
+          // TODO(nodir): resort concatenated array.
+          this._updateBuilds(allBuilds);
+        }).catch((err) => {
+          this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
+              (1 + Math.random()) * this._updateIntervalMs * 2);
+          console.warn('Buildbucket search failed', err);
+        }).then(() => {
+          this._clearUpdateTimeout();
+          this._updateTimeoutID =
+              window.setTimeout(this._updateTimerFired.bind(this),
+                  this._updateIntervalMs);
+        });
       });
     },
 

@@ -26,16 +26,32 @@ found in the LICENSE file.
 
     setup(() => {
       element = fixture('basic');
-      pluginStub = {
-        getPluginName() {return 'buildbucket'},
-        restApi() {
-          return {getLoggedIn: () => Promise.resolve(true)};
+      Object.assign(element, {
+        plugin: {
+          getPluginName() {return 'buildbucket'},
+          restApi() {
+            return {
+              getLoggedIn: () => Promise.resolve(true)
+            };
+          },
         },
-      };
-      element.plugin = pluginStub;
-      element.change = {
-        project: 'project-foo',
-      }
+        change: {
+          project: 'project-foo',
+          _number: 1,
+          revisions: {
+            'deadbeef': {
+              _number: 1,
+            },
+          },
+        },
+        _pluginConfig: {
+          gerritHost: 'gerrit.example.com',
+          buckets: [],
+        },
+        revision: {
+          _number: 1,
+        }
+      });
       sandbox = sinon.sandbox.create();
     });
 
@@ -54,7 +70,7 @@ found in the LICENSE file.
     test('exponential backoff', (done) => {
       assert.isNotOk(element._updateTimeoutID);
       sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
-      sandbox.stub(element.$.client, 'getBuilds',
+      sandbox.stub(element.$.client, 'searchBuilds',
           () => Promise.reject('nope'));
       const timeoutMs = element._updateIntervalMs;
       element._refreshBuilds().then(() => {
