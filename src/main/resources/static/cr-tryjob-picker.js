@@ -11,6 +11,7 @@
       baseUrl: String,
       change: Object,
       revision: Object,
+      plugin: Object,
       pluginConfig: Object,
       disabled: {
         type: Boolean,
