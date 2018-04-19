@@ -39,7 +39,7 @@ found in the LICENSE file.
           gitHost: 'example.googlesource.com',
         }
       });
-      element.$.client.getOAuthToken = () => Promise.resolve();
+      element.$.client.getOAuthToken = async () => {};
       element.addEventListener('close', (e) => {
         closeFired = true;
       });
@@ -217,7 +217,7 @@ found in the LICENSE file.
       assert.deepEqual(buildReqs, expected);
     });
 
-    test('on successful scheduling', (done) => {
+    test('on successful scheduling', async () => {
       element._clientOperationId = 'opid';
       element._selectedBuilds = {
         linux: {
@@ -225,19 +225,17 @@ found in the LICENSE file.
           builder: 'linux-rel',
         },
       };
-      element.$.client.scheduleBuilds = () => Promise.resolve([
+      element.$.client.scheduleBuilds = async () => [
         {build: {id: '1'}},
-      ]);
-      element._onAddTap().then(() => {
-        assert.isTrue(closeFired);
-        assert.isFalse(element.disabled);
-        assert.deepEqual(element._selectedBuilds, {__lastUpdated: 0});
-        assert.isNull(element._clientOperationId);
-        done();
-      });
+      ];
+      await element._onAddTap();
+      assert.isTrue(closeFired);
+      assert.isFalse(element.disabled);
+      assert.deepEqual(element._selectedBuilds, {__lastUpdated: 0});
+      assert.isNull(element._clientOperationId);
     });
 
-    test('on HTTP request error', () => {
+    test('on HTTP request error', async () => {
       element.$.client.scheduleBuilds = () => Promise.reject('no');
       const selectedBuilds = {
         'linux': {
@@ -247,19 +245,18 @@ found in the LICENSE file.
       };
       element._selectedBuilds = Object.assign({}, selectedBuilds);
       element._clientOperationId = 'opid';
-      return element._onAddTap().then(() => {
-        assert.isFalse(closeFired);
-        assert.isFalse(element.disabled);
-        assert.deepEqual(element._selectedBuilds, selectedBuilds);
-        assert.equal(element._clientOperationId, 'opid');
-      });
+      await element._onAddTap();
+      assert.isFalse(closeFired);
+      assert.isFalse(element.disabled);
+      assert.deepEqual(element._selectedBuilds, selectedBuilds);
+      assert.equal(element._clientOperationId, 'opid');
     });
 
-    test('on build request error', () => {
-      element.$.client.scheduleBuilds = () => Promise.resolve([
+    test('on build request error', async () => {
+      element.$.client.scheduleBuilds = async () => [
         {build: {id: '1'}},
         {error: {message: 'build couldn’t be scheduled'}},
-      ]);
+      ];
       const selectedBuilds = {
         linux: {
           bucket: 'luci.chromium.try',
@@ -272,12 +269,11 @@ found in the LICENSE file.
       };
       element._selectedBuilds = Object.assign({}, selectedBuilds);
       element._clientOperationId = 'opid';
-      return element._onAddTap().then(() => {
-        assert.isFalse(closeFired);
-        assert.isFalse(element.disabled);
-        assert.deepEqual(element._selectedBuilds, selectedBuilds);
-        assert.equal(element._clientOperationId, 'opid');
-      });
+      await element._onAddTap();
+      assert.isFalse(closeFired);
+      assert.isFalse(element.disabled);
+      assert.deepEqual(element._selectedBuilds, selectedBuilds);
+      assert.equal(element._clientOperationId, 'opid');
     });
   });
 </script>

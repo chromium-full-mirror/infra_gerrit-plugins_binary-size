@@ -25,12 +25,23 @@ found in the LICENSE file.
     let sandbox;
     let pluginStub;
 
+    async function assertRejects(promise, expectedReason = null) {
+      try {
+        await promise();
+        assert.fail('exception', 'no exception');
+      } catch (actualReason) {
+        if (expectedReason) {
+          assert.deepEqual(actualReason, expectedReason);
+        }
+      }
+    }
+
     setup(() => {
       element = fixture('test-fixture');
       sandbox = sinon.sandbox.create();
       pluginStub = {
         restApi() {
-          return {getLoggedIn: () => Promise.resolve(true)};
+          return {getLoggedIn: async () => true};
         },
       };
       element.plugin = pluginStub;
@@ -72,27 +83,24 @@ found in the LICENSE file.
       }));
     });
 
-    test('multiple oauth config calls', (done) => {
+    test('multiple oauth config calls', async () => {
       const oauthConfigStub =
-          sandbox.stub(element, '_getOAuthConfig', () => Promise.resolve({
+          sandbox.stub(element, '_getOAuthConfig', async () => ({
             auth_url: '',
             proxy_url: '',
             client_id: 'test_client_id',
             email: 'andybons@chromium.org',
           }));
       sandbox.stub(gapi.auth, 'init', (resolve) => { resolve(); });
-      element._configureOAuthLibrary().then(() => {
-        element._configureOAuthLibrary().then(() => {
-          assert.equal(oauthConfigStub.callCount, 1);
-          assert.equal(element._oauthClientId, 'test_client_id');
-          assert.equal(element._oauthEmail, 'andybons@chromium.org');
-          assert.equal(element._oauthConfigured, true);
-          done();
-        });
-      }).catch((err) => { done(err); });
+      await element._configureOAuthLibrary();
+      await element._configureOAuthLibrary();
+      assert.equal(oauthConfigStub.callCount, 1);
+      assert.equal(element._oauthClientId, 'test_client_id');
+      assert.equal(element._oauthEmail, 'andybons@chromium.org');
+      assert.isTrue(element._oauthConfigured);
     });
 
-    test('get oauth token', (done) => {
+    test('get oauth token', async () => {
       const now = ~~(Date.now() / 1000);
       const TOKEN = {
         state: '',
@@ -112,135 +120,114 @@ found in the LICENSE file.
         },
       };
       const refreshTokenStub =
-          sandbox.stub(element, '_refreshToken', () => Promise.resolve(TOKEN));
+          sandbox.stub(element, '_refreshToken', async () => TOKEN);
       const configureStub = sandbox.stub(element, '_configureOAuthLibrary',
-          () => Promise.resolve());
+          async () => {});
 
-      element.getOAuthToken().then(() => {
-        element.getOAuthToken().then(() => {
-          assert.equal(configureStub.callCount, 1);
-          assert.equal(refreshTokenStub.callCount, 1);
-          assert.equal(element._oauthToken, TOKEN);
-          done();
-        });
-      }).catch((err) => { done(err); });
+      await element.getOAuthToken();
+      await element.getOAuthToken();
+      assert.equal(configureStub.callCount, 1);
+      assert.equal(refreshTokenStub.callCount, 1);
+      assert.equal(element._oauthToken, TOKEN);
     });
 
-    test('search builds', (done) => {
+    test('search builds', async () => {
       const builds = [
         {id: '1'},
         {id: '1'},
       ];
 
-      let actualUrl = null;
-      sandbox.stub(window, 'fetch', (url, opts) => {
-        actualUrl = url;
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({builds}),
-        });
-      });
-      element.searchBuilds({bucket: 'x'}).then((actualBuilds) => {
-        assert.deepEqual(actualBuilds, builds);
+      sandbox.stub(window, 'fetch', async (url, opts) => {
         assert.equal(
-            actualUrl,
+            url,
             ('http://buildbucket.example.com/' +
              '_ah/api/buildbucket/v1/search?bucket=x'));
-        done();
+        return {
+          ok: true,
+          json: async () => ({builds}),
+        };
       });
+      assert.deepEqual(await element.searchBuilds({bucket: 'x'}), builds);
     });
 
-    test('fetch', () => {
-      let actualUrl = null;
-      let actualOpts = null;
+    test('fetch', async () => {
       const res = {a: 1};
-      sandbox.stub(window, 'fetch', (url, opts) => {
-        actualUrl = url;
-        actualOpts = opts;
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(res),
-        });
-      });
-      return element._fetch('GET', 'a/b', 'c=d').then((actualRes) => {
-        assert.equal(actualOpts.method, 'GET');
-        assert.equal(actualUrl, 'http://buildbucket.example.com/a/b?c=d');
+      sandbox.stub(window, 'fetch', async (url, opts) => {
+        assert.equal(url, 'http://buildbucket.example.com/a/b?c=d');
 
-        const headers = Array.from(actualOpts.headers.entries()).map(
+        assert.equal(opts.method, 'GET');
+        const headers = Array.from(opts.headers.entries()).map(
             ([k, v]) => `${k}: ${v}`);
         headers.sort();
         assert.deepEqual(headers, [
           'accept: application/json',
           'user-agent: Gerrit-Buildbucket plugin',
         ]);
-        assert.deepEqual(actualRes, res);
-      });
-    });
 
-    test('fetch POST', () => {
-      let actualOpts = null;
-      const res = {a: 1};
-      sandbox.stub(window, 'fetch', (url, opts) => {
-        actualOpts = opts;
-        return Promise.resolve({
+        return {
           ok: true,
-          json: () => Promise.resolve(res),
-        });
+          json: async () => res,
+        };
       });
-
-      const body = {body: 1};
-      return element._fetch('POST', 'a/b', null, body).then((actualRes) => {
-        assert.equal(actualOpts.method, 'POST');
-        assert.deepEqual(JSON.parse(actualOpts.body), body);
-        assert.equal(
-            actualOpts.headers.get('content-type'),
-            'application/json');
-      });
+      assert.deepEqual(await element._fetch('GET', 'a/b', 'c=d'), res);
     });
 
-    test('fetch 403', () => {
+    test('fetch POST', async () => {
+      const req = {body: 1};
       const res = {a: 1};
-      sandbox.stub(window, 'fetch', (url, opts) => {
-        return Promise.resolve({
+
+      sandbox.stub(window, 'fetch', async (url, opts) => {
+        assert.equal(opts.method, 'POST');
+        assert.deepEqual(JSON.parse(opts.body), req);
+        assert.equal(
+            opts.headers.get('content-type'),
+            'application/json');
+
+        return {
+          ok: true,
+          json: async () => res,
+        };
+      });
+
+      assert.deepEqual(await element._fetch('POST', 'a/b', null, req), res);
+    });
+
+    test('fetch 403', async() => {
+      const res = {a: 1};
+      sandbox.stub(window, 'fetch', async (url, opts) => {
+        return {
           ok: false,
           status: 403,
-          json: () => Promise.resolve(res),
-        });
+          json: async () => res,
+        };
       });
 
-      var caught = false;
-      return element._fetch('GET', 'a/b').catch((reason) => {
-        caught = true;
-        assert.deepEqual(reason, res);
-      }).then(() => {
-        assert.isTrue(caught);
-      });
+      await assertRejects(async () => await element._fetch('GET', 'a/b'), res);
     });
 
-    test('_refreshToken resolves when authorize gives token', (done) => {
+    test('_refreshToken resolves when authorize gives token', async () => {
       const token = {access_token: 'test_access_token'};
       sandbox.stub(window.gapi.auth, 'authorize', (opts, callback) => {
         callback(token);
-      });
-      element._refreshToken(100).then((value) => {
-        assert.deepEqual(value, token);
-        done();
-      });
+      })
+      const value = await element._refreshToken(100);
+      assert.deepEqual(value, token);
     });
 
-    test('_refreshToken rejects when authorize gives error', (done) => {
+    test('_refreshToken rejects when authorize gives error', async () => {
       const token = {error: 'could not authorize'};
       sandbox.stub(window.gapi.auth, 'authorize', (opts, callback) => {
         callback(token);
       });
-      element._refreshToken(100).catch((err) => done());
+
+      await assertRejects(async () => await element._refreshToken(100));
     });
 
-    test('_refreshToken rejects when authorize times out', (done) => {
+    test('_refreshToken rejects when authorize times out', async () => {
       // In this test, we make it so that authorize never resolves,
       // and the timeout is made smaller so that the test completes faster.
       sandbox.stub(window.gapi.auth, 'authorize', () => new Promise(() => {}));
-      element._refreshToken(0).catch((err) => done());
+      await assertRejects(async () => element._refreshToken(0));
     });
   });
 </script>

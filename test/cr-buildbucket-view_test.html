@@ -31,7 +31,7 @@ found in the LICENSE file.
           getPluginName() {return 'buildbucket'},
           restApi() {
             return {
-              getLoggedIn: () => Promise.resolve(true)
+              getLoggedIn: async () => true,
             };
           },
         },
@@ -67,17 +67,15 @@ found in the LICENSE file.
       assert.isFalse(element._loggedIn);
     });
 
-    test('exponential backoff', (done) => {
+    test('exponential backoff', async () => {
       assert.isNotOk(element._updateTimeoutID);
-      sandbox.stub(element.$.client, 'getOAuthToken', () => Promise.resolve());
+      sandbox.stub(element.$.client, 'getOAuthToken', async () => {});
       sandbox.stub(element.$.client, 'searchBuilds',
           () => Promise.reject('nope'));
       const timeoutMs = element._updateIntervalMs;
-      element._refreshBuilds().then(() => {
-        assert.isTrue(element._updateIntervalMs > 2 * timeoutMs);
-        assert.isOk(element._updateTimeoutID);
-        done();
-      });
+      await element._refreshBuilds();
+      assert.isAbove(element._updateIntervalMs, 2 * timeoutMs);
+      assert.isOk(element._updateTimeoutID);
     });
 
     test('experimental build detection', () => {
