@@ -23,13 +23,32 @@ found in the LICENSE file.
   suite('cr-tryjob-picker basic tests', () => {
     let element;
     let sandbox;
+    let closeFired = false;
 
     setup(() => {
       element = fixture('basic');
+      Object.assign(element, {
+        change: {
+          owner: {email: 'jane@example.com'},
+          _number: 1,
+        },
+        revision: {
+          _number: 1,
+        },
+        pluginConfig: {
+          gitHost: 'example.googlesource.com',
+        }
+      });
+      element.$.client.getOAuthToken = () => Promise.resolve();
+      element.addEventListener('close', (e) => {
+        closeFired = true;
+      });
       sandbox = sandbox = sinon.sandbox.create();
+      sandbox.stub(window, 'alert');
     });
 
     teardown(() => {
+      closeFired = false;
       sandbox.restore();
     });
 
@@ -174,85 +193,91 @@ found in the LICENSE file.
           builder: 'your builder',
         },
       };
-      const payload = element._getTriggerPayload(selectedBuilds, 'opid');
-      const expected = {
-        builds: [
-          {
-            bucket: 'my.bucket',
-            client_operation_id: 'opid:my.bucket:my builder',
-            parameters_json: '{}',
-            tags: [
-              'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
-              'user_agent:gerrit',
-              'builder:my builder',
-            ],
-          },
-          {
-            bucket: 'your.bucket',
-            client_operation_id: 'opid:your.bucket:your builder',
-            parameters_json: '{}',
-            tags: [
-              'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
-              'user_agent:gerrit',
-              'builder:your builder',
-            ],
-          },
-        ],
-      };
-      assert.deepEqual(payload, expected);
+      const buildReqs = element._getBuildRequests(selectedBuilds, 'opid');
+      const expected = [
+        {
+          bucket: 'my.bucket',
+          client_operation_id: 'opid:my.bucket:my builder',
+          parameters_json: '{}',
+          tags: [
+            'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
+            'user_agent:gerrit',
+          ],
+        },
+        {
+          bucket: 'your.bucket',
+          client_operation_id: 'opid:your.bucket:your builder',
+          parameters_json: '{}',
+          tags: [
+            'buildset:patch/gerrit/chromium-review.googlesource.com/42/3',
+            'user_agent:gerrit',
+          ],
+        },
+      ];
+      assert.deepEqual(buildReqs, expected);
     });
 
-    test('send payload with ok response', (done) => {
-      const okResp = {
-        ok: true,
-        json: () => Promise.resolve({results: [{}, {}]}),
-      };
-      element._selectedBuilds = {foo: 'bar'};
+    test('on successful scheduling', (done) => {
       element._clientOperationId = 'opid';
-      element.addEventListener('close', (e) => {
+      element._selectedBuilds = {
+        linux: {
+          bucket: 'luci.chromium.try',
+          builder: 'linux-rel',
+        },
+      };
+      element.$.client.scheduleBuilds = () => Promise.resolve([
+        {build: {id: '1'}},
+      ]);
+      element._onAddTap().then(() => {
+        assert.isTrue(closeFired);
+        assert.isFalse(element.disabled);
         assert.deepEqual(element._selectedBuilds, {__lastUpdated: 0});
         assert.isNull(element._clientOperationId);
         done();
       });
-      element._handleTriggerResponse(okResp);
     });
 
-    test('send payload with non 200 response', (done) => {
-      sandbox.stub(window, 'alert');
-      const resp = {
-        ok: false,
-        json: () => Promise.resolve({error: {message: 'blerp'}}),
+    test('on HTTP request error', () => {
+      element.$.client.scheduleBuilds = () => Promise.reject('no');
+      const selectedBuilds = {
+        'linux': {
+          bucket: 'luci.chromium.try',
+          builder: 'linux',
+        },
       };
-      element._selectedBuilds = {foo: 'bar'};
+      element._selectedBuilds = Object.assign({}, selectedBuilds);
       element._clientOperationId = 'opid';
-      resp.json().then(() => {
-        assert.deepEqual(element._selectedBuilds, {foo: 'bar'});
+      return element._onAddTap().then(() => {
+        assert.isFalse(closeFired);
+        assert.isFalse(element.disabled);
+        assert.deepEqual(element._selectedBuilds, selectedBuilds);
         assert.equal(element._clientOperationId, 'opid');
-        done();
       });
-      element._handleTriggerResponse(resp);
     });
 
-    test('handle an error in one of the response builds', (done) => {
-      sandbox.stub(window, 'alert');
-      const resp = {
-        ok: true,
-        json: () => Promise.resolve({
-          results: [
-            {},
-            {error: {message: 'build couldn’t be scheduled'}},
-            {},
-          ],
-        }),
+    test('on build request error', () => {
+      element.$.client.scheduleBuilds = () => Promise.resolve([
+        {build: {id: '1'}},
+        {error: {message: 'build couldn’t be scheduled'}},
+      ]);
+      const selectedBuilds = {
+        linux: {
+          bucket: 'luci.chromium.try',
+          builder: 'linux',
+        },
+        mac: {
+          bucket: 'luci.chromium.try',
+          builder: 'mac',
+        },
       };
-      element._selectedBuilds = {foo: 'bar'};
+      element._selectedBuilds = Object.assign({}, selectedBuilds);
       element._clientOperationId = 'opid';
-      resp.json().then(() => {
-        assert.deepEqual(element._selectedBuilds, {foo: 'bar'});
+      return element._onAddTap().then(() => {
+        assert.isFalse(closeFired);
+        assert.isFalse(element.disabled);
+        assert.deepEqual(element._selectedBuilds, selectedBuilds);
         assert.equal(element._clientOperationId, 'opid');
-        done();
       });
-      element._handleTriggerResponse(resp);
     });
   });
 </script>

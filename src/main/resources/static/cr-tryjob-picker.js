@@ -140,21 +140,19 @@
     },
 
     /**
-     * Construct the payload object for the Buildbucket trigger request.
+     * Construct build requests for selected builds.
      *
      * @param {Object[]} selectedBuilds
-     * @param {string} opId Client operation ID for this request.
-     * @return {Object} The request body to send to Buildbucket.
+     * @param {string} opId base client operation ID for these requests.
+     * @return {Object} An array of build requests.
      */
-    _getTriggerPayload(selectedBuilds, opId) {
-      const payload = {builds: []};
+    _getBuildRequests(selectedBuilds, opId) {
+      const reqs = [];
 
       // This must be deterministic via sorting so that operation IDs are
       // consistently generated.
-      const keys = Object.keys(selectedBuilds).sort();
-      for (let i = 0; i < keys.length; i++) {
-        const k = keys[i];
-        if (!selectedBuilds.hasOwnProperty(k) || k === '__lastUpdated') {
+      for (const k of Object.keys(selectedBuilds).sort()) {
+        if (k === '__lastUpdated') {
           continue;
         }
 
@@ -162,56 +160,46 @@
         const tags = [
           this._buildSetTag,
           'user_agent:gerrit',
-          'builder:' + val.builder,
         ];
         if (val.bucket.toLowerCase().indexOf('master.') === 0) {
           tags.push('master:' + val.bucket.toLowerCase());
         }
         const parameters = this._getParameters(val.bucket, val.builder);
-        payload.builds.push({
-          client_operation_id: opId + ':' + val.bucket + ':' + val.builder,
+        reqs.push({
+          client_operation_id: `${opId}:${val.bucket}:${val.builder}`,
           bucket: val.bucket,
           tags,
           parameters_json: JSON.stringify(parameters),
         });
       }
 
-      return payload;
+      return reqs;
     },
 
     /**
-     * Handle the response from after triggering, surfacing error messages.
+     * Schedule builds on the currently selected builders.
      *
-     * @param {Response} resp The Response from the trigger request.
+     * Regenerate client operation id if needed.
+     * @return {Promise} Resolves to an array of created builds.
+     * Returns a rejected promise if at least one scheduling request fails.
      */
-    _handleTriggerResponse(resp) {
-      this.disabled = false;
-
-      resp.json().then((obj) => {
-        if (obj.error) {
-          const message = obj.error.message || 'error code: ' + obj.error.code;
-          alert('There was a problem scheduling your build: ' + message);
-          return;
-        }
-
-        // If at least one build fails, then an error is shown to the user
-        // instructing them to retry. The client operation ID is not cleared to
-        // prevent the successful builds from being triggered more than once.
-        for (let i = 0; i < obj.results.length; i++) {
-          const r = obj.results[i];
+    _scheduleSelectedBuilds() {
+      this._clientOperationId = (
+          this._clientOperationId || this._getClientOperationId());
+      const reqs = this._getBuildRequests(
+          this._selectedBuilds, this._clientOperationId);
+      return this.$.client.scheduleBuilds(reqs).then((results) => {
+        for (const r of results) {
           if (r.error) {
-            alert('There was a problem scheduling your build(s): ' +
-                r.error.message + '. Please try again.');
-            return;
+            return Promise.reject(r.error);
           }
         }
-        this._reset();
-        this.fire('close', null, {bubbles: false});
+        return results.map((r) => r.build);
       });
     },
 
     /**
-     * Handle the tap event which triggers builds to start.
+     * Handle the tap event which schedules builds.
      *
      * This involves making a client operation ID, setting up authentication if
      * necessary, sending the request and handling the response.
@@ -220,24 +208,34 @@
      */
     _handleAddTap(e) {
       e.preventDefault();
+      this._onAddTap();
+    },
+
+    _onAddTap() {
       this.disabled = true;
-      this._clientOperationId =
-          this._clientOperationId || this._getClientOperationId();
-      this.$.client.getOAuthToken().then(() => {
-        const payload = this._getTriggerPayload(this._selectedBuilds,
-            this._clientOperationId);
-        this.$.client.sendTriggerBuildRequest(payload).then(
-            this._handleTriggerResponse.bind(this)).catch((err) => {
-              this.disabled = false;
-              alert('There was a problem scheduling your build. ' +
-                  'Please try again.');
-              console.error(err);
-            });
+      // Set up authentication and schedule selected builds.
+      return this.$.client.getOAuthToken().then(
+          () => this._scheduleSelectedBuilds()
+      ).then((builds) => {
+        // All builds have been successfully scheduled.
+        this._reset();
+        this.fire('close', null, {bubbles: false});
       }).catch((err) => {
+        // If at least one build failed, show the error to the user
+        // suggest for them to retry.
+        //
+        // Do not reset client operation ID to prevent the successful builds
+        // from being scheduled more than once.
+        // TODO(nodir): remove this logic. Client operation id is retained
+        // only for 1m on the server. Instead deselect successful builders.
+
+        // TODO(nodir): use a better alerting mechanism. Maybe something like
+        // https://chromium.googlesource.com/infra/gerrit-plugins/tricium/+/master/src/main/resources/static/tricium-feedback-button.js#91
+        alert('There was a problem creating builds. Please try again.');
+        console.warn('Failed to schedule builds:', err);
+      }).then(() => {
+        // In any case, reenable the element.
         this.disabled = false;
-        alert('There was a problem refreshing the OAuth token. ' +
-            'Please try again.');
-        console.error(err);
       });
     },
 

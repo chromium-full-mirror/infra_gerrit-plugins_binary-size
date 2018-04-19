@@ -99,22 +99,19 @@
     },
 
     /**
-     * Send a request to trigger builds.
+     * Schedule builds.
      *
-     * @param {Object} payload An object listing builders to trigger.
-     * @return {Promise} Resolves to a Response object.
+     * @param {Object[]} buildRequests An array of build requests.
+     * @return {Promise} Resolves to an array of results, in the order of
+     * buildRequests. Each result has either build or error property.
      */
-    sendTriggerBuildRequest(payload) {
-      // TODO(nodir): use this._fetch instead.
-      const headers = new Headers({
-        'Authorization': 'Bearer ' + this._getSharedAccessToken(),
-        'Content-Type': 'application/json',
-      });
-      return fetch(this.baseUrl + '/_ah/api/buildbucket/v1/builds/batch', {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify(payload),
-      });
+    scheduleBuilds(buildRequests) {
+      if (buildRequests.length == 0) {
+        return Promise.resolve([]);
+      }
+      const path = '_ah/api/buildbucket/v1/builds/batch';
+      const req = {builds: buildRequests};
+      return this._fetch('PUT', path, null, req).then((res) => res.results);
     },
 
     /**
