@@ -155,14 +155,16 @@
         headers.set('Content-Type', 'application/json');
       }
 
-      return fetch(url, {headers}).then((response) => {
+      const opts = {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null,
+      };
+      return fetch(url, opts).then((response) => {
         if (!response.ok) {
-          console.error(
+          console.warn(
               `Buildbucket HTTP ${response.status}: ${method} ${path}`, query);
-          if (response.body && response.body.then) {
-            return response.body.then((text) => Promise.reject(text));
-          }
-          return Promise.reject(response.statusText);
+          return response.json().then((res) => Promise.reject(res));
         }
 
         return response.json();

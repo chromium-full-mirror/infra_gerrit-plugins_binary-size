@@ -150,10 +150,10 @@ found in the LICENSE file.
       });
     });
 
-    test('fetch', (done) => {
+    test('fetch', () => {
       let actualUrl = null;
       let actualOpts = null;
-      let res = {a: 1};
+      const res = {a: 1};
       sandbox.stub(window, 'fetch', (url, opts) => {
         actualUrl = url;
         actualOpts = opts;
@@ -162,7 +162,8 @@ found in the LICENSE file.
           json: () => Promise.resolve(res),
         });
       });
-      element._fetch('POST', 'a/b', 'c=d', {body: 1}).then((actualRes) => {
+      return element._fetch('GET', 'a/b', 'c=d').then((actualRes) => {
+        assert.equal(actualOpts.method, 'GET');
         assert.equal(actualUrl, 'http://buildbucket.example.com/a/b?c=d');
 
         const headers = Array.from(actualOpts.headers.entries()).map(
@@ -170,11 +171,49 @@ found in the LICENSE file.
         headers.sort();
         assert.deepEqual(headers, [
           'accept: application/json',
-          'content-type: application/json',
           'user-agent: Gerrit-Buildbucket plugin',
         ]);
         assert.deepEqual(actualRes, res);
-        done();
+      });
+    });
+
+    test('fetch POST', () => {
+      let actualOpts = null;
+      const res = {a: 1};
+      sandbox.stub(window, 'fetch', (url, opts) => {
+        actualOpts = opts;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(res),
+        });
+      });
+
+      const body = {body: 1};
+      return element._fetch('POST', 'a/b', null, body).then((actualRes) => {
+        assert.equal(actualOpts.method, 'POST');
+        assert.deepEqual(JSON.parse(actualOpts.body), body);
+        assert.equal(
+            actualOpts.headers.get('content-type'),
+            'application/json');
+      });
+    });
+
+    test('fetch 403', () => {
+      const res = {a: 1};
+      sandbox.stub(window, 'fetch', (url, opts) => {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          json: () => Promise.resolve(res),
+        });
+      });
+
+      var caught = false;
+      return element._fetch('GET', 'a/b').catch((reason) => {
+        caught = true;
+        assert.deepEqual(reason, res);
+      }).then(() => {
+        assert.isTrue(caught);
       });
     });
 
