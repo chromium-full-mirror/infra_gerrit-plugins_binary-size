@@ -161,7 +161,15 @@
         if (!response.ok) {
           console.warn(
               `Buildbucket HTTP ${response.status}: ${method} ${path}`, query);
-          return response.json().then((res) => Promise.reject(res));
+          return response.text().then((text) => {
+            try {
+              // Try to parse the response as JSON.
+              return Promise.reject(JSON.parse(text));
+            } catch (ex) {
+              // Otherwise, reject with response text.
+              return Promise.reject(text);
+            }
+          });
         }
 
         return response.json();

@@ -192,15 +192,24 @@ found in the LICENSE file.
       assert.deepEqual(await element._fetch('POST', 'a/b', null, req), res);
     });
 
-    test('fetch 403', async() => {
+    test('fetch fails with json response', async () => {
       const res = {a: 1};
-      sandbox.stub(window, 'fetch', async (url, opts) => {
-        return {
-          ok: false,
-          status: 403,
-          json: async () => res,
-        };
-      });
+      sandbox.stub(window, 'fetch', async (url, opts) => ({
+        ok: false,
+        status: 403,
+        text: async () => JSON.stringify(res),
+      }));
+
+      await assertRejects(async () => await element._fetch('GET', 'a/b'), res);
+    });
+
+    test('fetch fails with textual response', async() => {
+      const res = 'no';
+      sandbox.stub(window, 'fetch', async (url, opts) => ({
+        ok: false,
+        status: 403,
+        text: async () => res,
+      }));
 
       await assertRejects(async () => await element._fetch('GET', 'a/b'), res);
     });
