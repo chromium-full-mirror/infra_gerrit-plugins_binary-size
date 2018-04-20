@@ -28,7 +28,7 @@ found in the LICENSE file.
       element = fixture('basic');
       Object.assign(element, {
         plugin: {
-          getPluginName() {return 'buildbucket'},
+          getPluginName() { return 'buildbucket'; },
           restApi() {
             return {
               getLoggedIn: async () => true,
@@ -50,7 +50,7 @@ found in the LICENSE file.
         },
         revision: {
           _number: 1,
-        }
+        },
       });
       sandbox = sinon.sandbox.create();
     });
@@ -81,10 +81,10 @@ found in the LICENSE file.
     test('experimental build detection', () => {
       const BUILDS = [{
         tags: ['builder:Infra Linux Trusty 64 Tester'],
-        parameters_json: '{\"properties\": {\"category\": \"cq\"}}',
+        parameters_json: '{"properties": {"category": "cq"}}',
       }, {
         tags: ['builder:Infra Linux Trusty 32 Tester'],
-        parameters_json: '{\"properties\": {\"category\": \"cq_experimental\"}}',
+        parameters_json: '{"properties": {"category": "cq_experimental"}}',
       }];
       element._updateBuilds(BUILDS);
       assert.equal(element._builds.length, 1);

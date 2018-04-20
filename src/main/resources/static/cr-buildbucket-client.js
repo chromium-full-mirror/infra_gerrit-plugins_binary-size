@@ -9,13 +9,21 @@
   Polymer({
     is: 'cr-buildbucket-client',
 
-    /** Compare build IDs by creation time. */
+    /**
+     * Compare build IDs by creation time.
+     *
+     * Build IDs are monotonically decreasing.
+     *
+     * A buildbucket build ID is a positive int64. This is too large for
+     * JavaScript numbers; we cannot just parse them to integers, so we
+     * keep them as strings.
+     *
+     * @param {string} a
+     * @param {string} b
+     * @return {number} Negative if `a` should go before `b`,
+     *     0 if they're equal, and postive if `a` should go after `b`.
+     */
     compareIds(a, b) {
-      // Build ids are monotonically decreasing.
-      //
-      // A buildbucket build id is a positive int64.
-      // This is too large for JavaScript numbers, we cannot just parse
-      // them to integers, so keep them as strings.
       const d = b.length - a.length;
       if (d != 0) {
         return d;

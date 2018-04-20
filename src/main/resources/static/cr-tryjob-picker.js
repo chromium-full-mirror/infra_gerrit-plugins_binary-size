@@ -24,7 +24,7 @@
         value: '',
         observer: '_filterChanged',
       },
-      _matchesFilter: Function,  // string => boolean
+      _matchesFilter: Function, // string => boolean
       _filterClass: String,
       _clientOperationId: String,
       _buildSetTag: {
