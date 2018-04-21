@@ -116,20 +116,23 @@ found in the LICENSE file.
       assert.isFalse(element._computeChecked('my-bucket', 'my builder'));
     });
 
-    test('disabled add button when no builds selected', (done) => {
-      element.pluginConfig = {buckets: [{name: 'bucket', builders: ['builder']}]};
+    test('disabled add button when no builds selected', async () => {
+      element.pluginConfig = {
+        buckets: [{name: 'bucket', builders: ['builder']}]};
+      await element._bucketsUpdating;
       flushAsynchronousOperations();
       const addButton = element.$$('gr-button[primary]');
       assert.isTrue(addButton.hasAttribute('disabled'));
       const checkbox = element.$$('input[type="checkbox"]');
       assert.ok(checkbox);
-      element.addEventListener('change', () => {
-        assert.isFalse(addButton.hasAttribute('disabled'));
-        done();
+      const changePromise = new Promise((resolve) => {
+        element.addEventListener('change', resolve);
       });
 
       checkbox.checked = true;
       element.fire('change', {}, {node: checkbox});
+      await changePromise;
+      assert.isFalse(addButton.hasAttribute('disabled'));
     });
 
     test('parameters', () => {

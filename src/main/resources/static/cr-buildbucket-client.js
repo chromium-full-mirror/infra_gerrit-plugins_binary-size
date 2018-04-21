@@ -67,20 +67,23 @@
      *
      * @return {Promise} Resolves when finished.
      */
-    getOAuthToken() {
-      if (this._oauthTokenIsValid(this._sharedAuthState.oauth_token)) {
-        return Promise.resolve();
+    async getOAuthToken() {
+      if (this._sharedAuthState.oauth_token) {
+        return;
       }
 
-      return this._configureOAuthLibrary().then(() => {
-        return this._refreshToken().then((token) => {
-          this._sharedAuthState.oauth_token = token;
-          this.fire('auth-change', {loggedIn: this._oauthTokenIsValid(token)});
-        }).catch((err) => {
-          console.warn('Failed to get refresh token; error:', err);
-          this.fire('auth-change', {loggedIn: false});
-        });
-      });
+      await this._configureOAuthLibrary();
+      try {
+        const token = await this._refreshToken();
+        if (!this._oauthTokenIsValid(token)) {
+          throw 'Received an invalid token';
+        }
+        this._sharedAuthState.oauth_token = token;
+        this.fire('auth-change', {loggedIn: true});
+      } catch (err) {
+        console.warn('Failed to get refresh token; error:', err);
+        this.fire('auth-change', {loggedIn: false});
+      }
     },
 
     /**
@@ -90,8 +93,8 @@
      * @param {string} plugin Plugin name.
      * @return {Promise} Resolves to the fetched config object.
      */
-    getConfig(project, plugin) {
-      return this.plugin.restApi().get(
+    async getConfig(project, plugin) {
+      return await this.plugin.restApi().get(
           `/projects/${encodeURIComponent(project)}/` +
           `${encodeURIComponent(plugin)}~config`);
     },
@@ -108,10 +111,11 @@
      * value. Example: [["tag", "a:b"], ["tag", "c:d"]].
      * @return {Promise} Resolves to an Array of builds.
      */
-    searchBuilds(query) {
+    async searchBuilds(query) {
       const path = '_ah/api/buildbucket/v1/search';
       const q = new URLSearchParams(query);
-      return this._fetch('GET', path, q).then((res) => res.builds || []);
+      const res = await this._fetch('GET', path, q);
+      return res.builds || [];
     },
 
     /**
@@ -121,13 +125,14 @@
      * @return {Promise} Resolves to an array of results, in the order of
      * buildRequests. Each result has either build or error property.
      */
-    scheduleBuilds(buildRequests) {
+    async scheduleBuilds(buildRequests) {
       if (buildRequests.length == 0) {
-        return Promise.resolve([]);
+        return [];
       }
       const path = '_ah/api/buildbucket/v1/builds/batch';
       const req = {builds: buildRequests};
-      return this._fetch('PUT', path, null, req).then((res) => res.results);
+      const res = await this._fetch('PUT', path, null, req);
+      return res.results || [];
     },
 
     /**
@@ -141,7 +146,7 @@
      * @param {Object} [body=null] Request body for non-GET requests.
      * @return {Promise} Resolves to parsed JSON response body.
      */
-    _fetch(method, path, query = null, body = null) {
+    async _fetch(method, path, query = null, body = null) {
       if (path.startsWith('/')) {
         throw new Error('path parameter must be relative');
       }
@@ -173,26 +178,27 @@
         headers,
         body: body ? JSON.stringify(body) : null,
       };
-      return fetch(url, opts).then((response) => {
-        if (!response.ok) {
-          console.warn(
-              `Buildbucket HTTP ${response.status}: ${method} ${path}`, query);
-          return response.text().then((text) => {
-            try {
-              // Try to parse the response as JSON.
-              return Promise.reject(JSON.parse(text));
-            } catch (ex) {
-              // Otherwise, reject with response text.
-              return Promise.reject(text);
-            }
-          });
+      const response = await fetch(url, opts);
+      if (!response.ok) {
+        console.warn(
+            `Buildbucket HTTP ${response.status}: ${method} ${path}`, query);
+        const text = await response.text();
+        let reason = null;
+        try {
+          // Try to parse the response as JSON.
+          reason = JSON.parse(text);
+        } catch (ex) {
+          // Otherwise, reject with response text.
+          reason = text;
         }
+        throw reason;
+      }
 
-        return response.json();
-      }).then(
-        // Check for application-level errors.
-        (res) => res.error ? Promise.reject(res.error) : res
-      );
+      const resBody = response.json();
+      if (resBody.error) {
+        throw resBody.error;
+      }
+      return resBody;
     },
 
     _getSharedAccessToken() {
@@ -210,46 +216,50 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    _configureOAuthLibrary() {
-      return this.plugin.restApi().getLoggedIn().then((loggedIn) => {
+    async _configureOAuthLibrary() {
+      if (this._sharedAuthState.oauth_configured) {
+        return;
+      }
+
+      let failed = false;
+      try {
+        const loggedIn = await this.plugin.restApi().getLoggedIn();
         // No need to configure OAuth if no user is logged in, or if it's
         // already configured.
-        if (!loggedIn || this._sharedAuthState.oauth_configured) {
-          return Promise.resolve();
+        if (!loggedIn) {
+          return;
         }
 
-        return new Promise((resolve) => {
-          // The gapi library shares state between clients, so if this library
-          // is used by another plugin, there may be unexpected results;
-          // thus log a warning so that we can easily check if this happens.
-          if (gapi.config && gapi.config.get()) {
-            console.warn('gapi config loaded twice, gapi.config.get() =>',
-                         gapi.config.get());
-          }
-          gapi.load('config_min', resolve);
-        }).then(() => {
-          return this._getOAuthConfig();
-        }).then((config) => {
-          if (config.hasOwnProperty('auth_url') && config.auth_url) {
-            gapi.config.update('oauth-flow/authUrl', config.auth_url);
-          }
-          if (config.hasOwnProperty('proxy_url') && config.proxy_url) {
-            gapi.config.update('oauth-flow/proxyUrl', config.proxy_url);
-          }
-          this._sharedAuthState.oauth_client_id = config.client_id;
-          this._sharedAuthState.oauth_email = config.email;
+        // The gapi library shares state between clients, so if this library
+        // is used by another plugin, there may be unexpected results;
+        // thus log a warning so that we can easily check if this happens.
+        if (gapi.config && gapi.config.get()) {
+          console.warn('gapi config loaded twice, gapi.config.get() =>',
+                       gapi.config.get());
+        }
+        await new Promise((resolve) => {gapi.load('config_min', resolve);});
+        const config = await this._getOAuthConfig();
 
-          return new Promise((resolve) => {
-            // Loading auth has a side-effect. The URLs should be set before
-            // loading it.
-            gapi.load('auth', () => { gapi.auth.init(resolve); });
-          });
-        }).then(() => {
-          this._sharedAuthState.oauth_configured = true;
-        }).catch(() => {
-          this._sharedAuthState.oauth_configured = false;
+        if (config.hasOwnProperty('auth_url') && config.auth_url) {
+          gapi.config.update('oauth-flow/authUrl', config.auth_url);
+        }
+        if (config.hasOwnProperty('proxy_url') && config.proxy_url) {
+          gapi.config.update('oauth-flow/proxyUrl', config.proxy_url);
+        }
+        this._sharedAuthState.oauth_client_id = config.client_id;
+        this._sharedAuthState.oauth_email = config.email;
+
+        // Loading auth has a side-effect. The URLs should be set before
+        // loading it.
+        await new Promise((resolve) => {
+          gapi.load('auth', () => { gapi.auth.init(resolve); });
         });
-      });
+      } catch (ex) {
+        failed = true;
+        console.warn('Failed to configure oauth:', ex)
+      } finally {
+        this._sharedAuthState.oauth_configured = !failed;
+      }
     },
 
     /**
@@ -257,8 +267,8 @@
      *
      * @return {Promise} Resolves to a token object.
      */
-    _getOAuthConfig() {
-      return this.plugin.restApi().get('/accounts/self/oauthconfig');
+    async _getOAuthConfig() {
+      return await this.plugin.restApi().get('/accounts/self/oauthconfig');
     },
 
     /**
@@ -288,14 +298,14 @@
      * @return {Promise} Resolves to a token object, or rejects
      *     if there was an error or no token, or a time-out.
      */
-    _refreshToken(timeoutMs = 1000) {
+    async _refreshToken(timeoutMs = 1000) {
       const opts = {
         client_id: this._sharedAuthState.oauth_client_id,
         immediate: true,
         scope: EMAIL_SCOPE,
         login_hint: this._sharedAuthState.oauth_email,
       };
-      return new Promise((resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         const timeout = setTimeout(reject, timeoutMs);
         gapi.auth.authorize(opts, (token) => {
           clearTimeout(timeout);
@@ -308,13 +318,6 @@
           }
         });
       });
-    },
-
-    _getResponseObject(response) {
-      const jsonPrefix = ')]}\'';
-      return response.text().then((text) => {
-        return JSON.parse(text.substring(jsonPrefix.length));
-      });
-    },
+    }
   });
 })();

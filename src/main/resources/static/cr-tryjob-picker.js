@@ -183,19 +183,20 @@
      * @return {Promise} Resolves to an array of created builds.
      * Returns a rejected promise if at least one scheduling request fails.
      */
-    _scheduleSelectedBuilds() {
+    async _scheduleSelectedBuilds() {
       this._clientOperationId = (
           this._clientOperationId || this._getClientOperationId());
+
       const reqs = this._getBuildRequests(
           this._selectedBuilds, this._clientOperationId);
-      return this.$.client.scheduleBuilds(reqs).then((results) => {
-        for (const r of results) {
-          if (r.error) {
-            return Promise.reject(r.error);
-          }
+      const results = await this.$.client.scheduleBuilds(reqs);
+
+      for (const r of results) {
+        if (r.error) {
+          throw r.error;
         }
-        return results.map((r) => r.build);
-      });
+      }
+      return results.map((r) => r.build);
     },
 
     /**

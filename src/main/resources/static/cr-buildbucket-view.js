@@ -87,18 +87,17 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    reload() {
+    async reload() {
       const pluginName = this.plugin.getPluginName();
       const project = this.change.project;
 
-      return this.$.client.getConfig(project, pluginName).then((config) => {
-        this._pluginConfig = config;
-        if (!config) {
-          console.log('Buildbucket plugin not configured for this project.');
-        }
-      }).then(() => {
-        return this._refreshBuilds();
-      });
+      this._pluginConfig = await this.$.client.getConfig(project, pluginName);
+      if (!this._pluginConfig) {
+        console.log('Buildbucket plugin not configured for this project.');
+        return;
+      }
+
+      await this._refreshBuilds();
     },
 
     _displayed(buckets, builds, expBuilds) {
@@ -116,7 +115,7 @@
      *
      * @return {Promise} Resolves upon completion.
      */
-    _refreshBuilds() {
+    async _refreshBuilds() {
       // These are the build fields that we actually need.
       const buildFields = [
         'bucket',
@@ -131,37 +130,38 @@
       const buildSearchFields = `builds(${buildFields.join(',')})`;
 
       if (this._buildTags.length == 0) {
-        return Promise.resolve();
+        this._updateBuilds([]);
+        return;
       }
 
-      return this.$.client.getOAuthToken().then(() => {
+      try {
+        await this.$.client.getOAuthToken();
         // Send a request for each build tag.
-        return Promise.all(
-          this._buildTags.map((tag) => this.$.client.searchBuilds({
-            max_builds: 500,
-            // Request a partial response.
-            fields: buildSearchFields,
-            tag,
-          }))
-        ).then((buildArrays) => {
-          // Concatenate builds in all responses.
-          // Assume that the builds in the response for each tag entry in
-          // this._buildTags are mutually exclusive, because each tag
-          // represents one patchset of the CL.
-          const allBuilds = Array.prototype.concat.apply([], buildArrays);
-          allBuilds.sort((a, b) => this.$.client.compareIds(a.id, b.id));
-          this._updateBuilds(allBuilds);
-        }).catch((err) => {
-          this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
-              (1 + Math.random()) * this._updateIntervalMs * 2);
-          console.warn('Buildbucket search failed', err);
-        }).then(() => {
-          this._clearUpdateTimeout();
-          this._updateTimeoutID =
-              window.setTimeout(this._updateTimerFired.bind(this),
-                  this._updateIntervalMs);
-        });
-      });
+        const buildArrays = await Promise.all(
+            this._buildTags.map((tag) => this.$.client.searchBuilds({
+              max_builds: 500,
+              // Request a partial response.
+              fields: buildSearchFields,
+              tag,
+            }))
+        );
+
+        // Concatenate builds in all responses.
+        // Assume that the builds in the response for each tag entry in
+        // this._buildTags are mutually exclusive, because each tag
+        // represents one patchset of the CL.
+        const allBuilds = Array.prototype.concat.apply([], buildArrays);
+        allBuilds.sort((a, b) => this.$.client.compareIds(a.id, b.id));
+        this._updateBuilds(allBuilds);
+      } catch (err) {
+        this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
+            (1 + Math.random()) * this._updateIntervalMs * 2);
+        console.warn('Buildbucket search failed', err);
+      }
+
+      this._clearUpdateTimeout();
+      this._updateTimeoutID = window.setTimeout(
+          this._updateTimerFired.bind(this), this._updateIntervalMs);
     },
 
     /**
