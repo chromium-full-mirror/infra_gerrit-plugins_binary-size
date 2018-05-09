@@ -5,22 +5,22 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
-<title>cr-buildbucket-view</title>
+<title>binary-size-view</title>
 
 <script src="./bower_components/webcomponentsjs/webcomponents-lite.js"></script>
 <script src="./bower_components/web-component-tester/browser.js"></script>
 
 <link rel="import" href="./bower_components/iron-test-helpers/iron-test-helpers.html">
-<link rel="import" href="../src/main/resources/static/cr-buildbucket-view.html">
+<link rel="import" href="../src/main/resources/static/binary-size-view.html">
 
 <test-fixture id="basic">
   <template>
-    <cr-buildbucket-view></cr-buildbucket-view>
+    <binary-size-view></binary-size-view>
   </template>
 </test-fixture>
 
 <script>
-  suite('cr-buildbucket-view basic tests', () => {
+  suite('binary-size-view basic tests', () => {
     let element;
     let sandbox;
 
@@ -28,7 +28,7 @@ found in the LICENSE file.
       element = fixture('basic');
       Object.assign(element, {
         plugin: {
-          getPluginName() { return 'buildbucket'; },
+          getPluginName() { return 'binary-size'; },
           restApi() {
             return {
               getLoggedIn: async () => true,

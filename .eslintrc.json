@@ -9,7 +9,7 @@
   },
   "globals": {
     "assert": false,
-    "__BuildBucketPlugin": false,
+    "__BinarySizePlugin": false,
     "fixture": false,
     "flushAsynchronousOperations": false,
     "gapi": false,

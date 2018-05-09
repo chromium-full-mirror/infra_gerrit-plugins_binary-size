@@ -1,5 +1,5 @@
 {
-  "name": "cr-buildbucket-tests",
+  "name": "binary-size-tests",
   "dependencies": {
     "polymer": "Polymer/polymer#*"
   },

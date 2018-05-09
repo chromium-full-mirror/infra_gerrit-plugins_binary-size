@@ -4,14 +4,13 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<link rel="import" href="./cr-buildbucket-view.html">
+<link rel="import" href="./binary-size-view.html">
 <script>
 'use strict';
 
 Gerrit.install((plugin) => {
   if (!window.Polymer) { return; } // Only supported in PolyGerrit.
 
-  plugin.registerCustomComponent(
-      'change-view-integration', 'cr-buildbucket-view');
+  plugin.registerCustomComponent('change-view-integration', 'binary-size-view');
 });
 </script>

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# This script rebuilds the Buildbucket plugin and runs a local Gerrit
-# instance with the Buildbucket plugin.
+# This script rebuilds the binary-size plugin and runs a local Gerrit
+# instance with the binary-size plugin.
 #
 # This assumes that a Gerrit testsite has already been initialized; see
 # https://gerrit-review.googlesource.com/Documentation/dev-readme.html for site
@@ -17,7 +17,7 @@ readonly GERRIT_DIR=$(realpath "${GERRIT_DIR:-${SCRIPT_DIR}/../..}")
 readonly GERRIT_TESTSITE_DIR=$(realpath \
     "${GERRIT_TESTSITE:-${GERRIT_DIR}/../gerrit_testsite}")
 
-echo "Using ${SCRIPT_DIR} as Buildbucket plugin directory."
+echo "Using ${SCRIPT_DIR} as binary-size plugin directory."
 echo "Using ${GERRIT_DIR} as Gerrit directory."
 echo "Using ${GERRIT_TESTSITE_DIR} as Gerrit testsite directory."
 
@@ -25,14 +25,14 @@ echo "Using ${GERRIT_TESTSITE_DIR} as Gerrit testsite directory."
 pushd "${GERRIT_DIR}"
 
 # We want to force re-build even if only static files changed.
-rm -f bazel-genfiles/plugins/buildbucket/buildbucket.jar
-bazel build plugins/buildbucket
+rm -f bazel-genfiles/plugins/binary-size/binary-size.jar
+bazel build plugins/binary-size
 
 # Copy the built plugin into the testsite directory. The .jar file in the
 # destination directory is set as read-only, so it has to be force-removed.
-rm -f "${GERRIT_TESTSITE_DIR}/plugins/buildbucket.jar"
-cp bazel-genfiles/plugins/buildbucket/buildbucket.jar \
-    "${GERRIT_TESTSITE_DIR}/plugins/buildbucket.jar"
+rm -f "${GERRIT_TESTSITE_DIR}/plugins/binary-size.jar"
+cp bazel-genfiles/plugins/binary-size/binary-size.jar \
+    "${GERRIT_TESTSITE_DIR}/plugins/binary-size.jar"
 
 # Gerrrit docs say to use the same Java version that Bazel used for the build.
 "$(bazel info output_base)/external/local_jdk/bin/java" \

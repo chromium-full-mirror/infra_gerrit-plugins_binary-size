@@ -5,17 +5,17 @@
   'use strict';
 
   const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
-  const BASE_URL = 'https://cr-buildbucket.appspot.com';
+  const BUILDBUCKET_URL = 'https://cr-buildbucket.appspot.com';
 
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
   Polymer({
-    is: 'cr-buildbucket-view',
+    is: 'binary-size-view',
 
     properties: {
       baseUrl: {
         type: String,
-        value: BASE_URL,
+        value: BUILDBUCKET_URL,
       },
       plugin: Object,
       projectName: String,
@@ -93,7 +93,7 @@
 
       this._pluginConfig = await this.$.client.getConfig(project, pluginName);
       if (!this._pluginConfig) {
-        console.log('Buildbucket plugin not configured for this project.');
+        console.log('binary-size plugin not configured for this project.');
         return;
       }
 

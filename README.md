@@ -1,4 +1,4 @@
-# Buildbucket Plugin for Gerrit
+# Binary Size Plugin for Gerrit
 
 ## Usage
 

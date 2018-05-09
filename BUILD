@@ -1,12 +1,12 @@
 load("//tools/bzl:plugin.bzl", "gerrit_plugin")
 
 gerrit_plugin(
-    name = "buildbucket",
+    name = "binary-size",
     srcs = glob(["src/main/java/**/*.java"]),
     manifest_entries = [
-        "Gerrit-PluginName: buildbucket",
-        "Gerrit-Module: com.googlesource.chromium.plugins.buildbucket.BuildBucketModule",
-        "Implementation-Title: Buildbucket plugin",
+        "Gerrit-PluginName: binary-size",
+        "Gerrit-Module: com.googlesource.chromium.plugins.binarysize.BinarySizeModule",
+        "Implementation-Title: Binary Size plugin",
     ],
     resources = glob(["src/main/**/*"]),
 )

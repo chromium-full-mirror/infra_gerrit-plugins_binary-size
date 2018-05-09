@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package com.googlesource.chromium.plugins.buildbucket;
+package com.googlesource.chromium.plugins.binarysize;
 
 import com.google.gerrit.extensions.annotations.PluginName;
 import com.google.gerrit.extensions.restapi.RestReadView;
@@ -41,13 +41,13 @@ class GetConfig implements RestReadView<ProjectResource> {
   }
 
   @Override
-  public BuildBucketConfig apply(ProjectResource project) throws NoSuchProjectException {
+  public BinarySizeConfig apply(ProjectResource project) throws NoSuchProjectException {
     LOG.info("Getting config for {}...", project.getName());
     Config cfg = config.getProjectPluginConfigWithInheritance(
         project.getNameKey(), pluginName);
     LOG.info("Found sections: {}", cfg.getSections());
 
-    BuildBucketConfig result = new BuildBucketConfig();
+    BinarySizeConfig result = new BinarySizeConfig();
     result.gitHost = cfg.getString(HOST_SECTION, null, GIT);
     result.gerritHost = cfg.getString(HOST_SECTION, null, GERRIT);
 
@@ -64,7 +64,7 @@ class GetConfig implements RestReadView<ProjectResource> {
     return result;
   }
 
-  static class BuildBucketConfig {
+  static class BinarySizeConfig {
     @SerializedName("gitHost")
     String gitHost;
 
