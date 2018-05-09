@@ -52,6 +52,7 @@ found in the LICENSE file.
           _number: 1,
         },
       });
+      element.$.client.getOAuthToken = async () => {};
       sandbox = sinon.sandbox.create();
     });
 
@@ -59,38 +60,14 @@ found in the LICENSE file.
       sandbox.restore();
     });
 
-    test('auth change', () => {
-      assert.isFalse(element._loggedIn);
-      element._handleAuthChange({detail: {loggedIn: true}});
-      assert.isTrue(element._loggedIn);
-      element._handleAuthChange({detail: {}});
-      assert.isFalse(element._loggedIn);
-    });
-
     test('exponential backoff', async () => {
       assert.isNotOk(element._updateTimeoutID);
-      sandbox.stub(element.$.client, 'getOAuthToken', async () => {});
       sandbox.stub(element.$.client, 'searchBuilds',
           () => Promise.reject('nope'));
       const timeoutMs = element._updateIntervalMs;
       await element._refreshBuilds();
       assert.isAbove(element._updateIntervalMs, 2 * timeoutMs);
       assert.isOk(element._updateTimeoutID);
-    });
-
-    test('experimental build detection', () => {
-      const BUILDS = [{
-        tags: ['builder:Infra Linux Trusty 64 Tester'],
-        parameters_json: '{"properties": {"category": "cq"}}',
-      }, {
-        tags: ['builder:Infra Linux Trusty 32 Tester'],
-        parameters_json: '{"properties": {"category": "cq_experimental"}}',
-      }];
-      element._updateBuilds(BUILDS);
-      assert.equal(element._builds.length, 1);
-      assert.equal(element._expBuilds.length, 1);
-      assert.equal(element._builds[0], BUILDS[0]);
-      assert.equal(element._expBuilds[0], BUILDS[1]);
     });
 
     test('valid patch numbers', () => {
@@ -116,21 +93,6 @@ found in the LICENSE file.
       };
 
       assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
-    });
-
-    test('_displayed returns true when there are buckets', () => {
-      assert.isTrue(element._displayed([{name: 'm.b', builders: ['b']}], [], []));
-    });
-
-    test('_displayed returns true when there are builds', () => {
-      assert.isTrue(element._displayed(null, [{tags: ['builder:b']}], []));
-      assert.isTrue(element._displayed([], [{tags: ['builder:b']}], []));
-      assert.isTrue(element._displayed([], [], [{tags: ['builder:b']}]));
-    });
-
-    test('_displayed returns false when there are no builds or buckets', () => {
-      assert.isFalse(element._displayed([], [], []));
-      assert.isFalse(element._displayed(null, [], []));
     });
   });
 </script>
