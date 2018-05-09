@@ -5,7 +5,6 @@ found in the LICENSE file.
 -->
 <link rel="import" href="./cr-build-block.html">
 <link rel="import" href="./cr-buildbucket-client.html">
-<link rel="import" href="./cr-tryjob-picker.html">
 
 <dom-module id="binary-size-view">
   <template>
@@ -56,44 +55,20 @@ found in the LICENSE file.
             Last updated at [[_lastUpdate]]
           </div>
         </div>
-        <div class="container">
-          <span hidden$="[[_computeChooseTryJobsHidden(_pluginConfig.buckets, _loggedIn)]]">
-            <gr-button link on-tap="_handleChooseTryJobsTap">Choose tryjobs</gr-button>
-          </span>
-          <span class="container" hidden$="[[_computeExpBuildsButtonHidden(_expBuilds)]]">
-            <span class="separator transparent"></span>
-            <gr-button link on-tap="_toggleExpBuilds">
-              [[_computeExpBuildsButtonText(_showExpBuilds)]]
-            </gr-button>
-          </span>
-        </div>
       </div>
       <section class="builds">
         <cr-build-block
             builds="[[_builds]]"
-            group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
+            group-luci="false">
         </cr-build-block>
       </section>
       <section class="builds" hidden$="[[!_showExpBuilds]]">
         <cr-build-block
             builds="[[_expBuilds]]"
-            group-luci="[[_computeGroupLuci(_pluginConfig.buckets)]]">
+            group-luci="false">
         </cr-build-block>
       </section>
     </div>
-    <gr-overlay id="tryJobsPicker" with-backdrop no-cancel-on-outside-click>
-      <cr-tryjob-picker
-          autofocus
-          tabindex="-1"
-          base-url="[[baseUrl]]"
-          change="[[change]]"
-          revision="[[revision]]"
-          oauth-token="[[_oauthAccessToken]]"
-          plugin="[[plugin]]"
-          plugin-config="[[_pluginConfig]]"
-          on-focus="_handleChooseTryJobsFocus"
-          on-close="_handleChooseTryJobsClose"></cr-tryjob-picker>
-    </gr-overlay>
     <cr-buildbucket-client
         id="client" base-url="[[baseUrl]]" plugin="[[plugin]]"
         on-auth-change="_handleAuthChange"></cr-buildbucket-client>

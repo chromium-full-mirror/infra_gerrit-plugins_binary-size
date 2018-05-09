@@ -273,42 +273,6 @@
       return (builds.length === 0 ? 'No ' : '') + 'Tryjobs';
     },
 
-    _computeExpBuildsButtonHidden(expBuilds) {
-      return !expBuilds || expBuilds.length === 0;
-    },
-
-    _computeExpBuildsButtonText(showExpBuilds) {
-      return (showExpBuilds ? 'Hide' : 'Show') + ' experimental tryjobs';
-    },
-
-    _toggleExpBuilds(e) {
-      e.preventDefault();
-      this._showExpBuilds = !this._showExpBuilds;
-    },
-
-    _computeChooseTryJobsHidden(buckets, loggedIn) {
-      return buckets == null || buckets.length === 0 || !loggedIn;
-    },
-
-    _computeGroupLuci(buckets) {
-      // Show the LUCI chip only if there are non-LUCI buckets.
-      return buckets.some(b => !b.name.startsWith('luci.'));
-    },
-
-    _handleChooseTryJobsTap(e) {
-      e.preventDefault();
-      this.$.tryJobsPicker.open();
-    },
-
-    _handleChooseTryJobsFocus(e) {
-      this.$.tryJobsPicker.querySelector('input[autofocus]').focus();
-    },
-
-    _handleChooseTryJobsClose(e) {
-      e.preventDefault();
-      this.$.tryJobsPicker.close();
-    },
-
     /**
      * Construct a description string for the given patchset numbers.
      *

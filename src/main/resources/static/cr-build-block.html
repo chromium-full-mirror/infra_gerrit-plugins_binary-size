@@ -4,7 +4,6 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 <link rel="import" href="./cr-buildbucket-client.html">
-<link rel="import" href="./cr-tryjob-picker.html">
 
 <dom-module id="cr-build-block">
   <template>
@@ -52,18 +51,6 @@ found in the LICENSE file.
         position: absolute;
         margin-top: .25em;
         margin-left: -1.2em;
-      }
-
-      .luci-chip {
-        border: #777 1px solid;
-        margin-right: .45em;
-        padding: 0 .2em;
-        background: lightblue;
-        color: black;
-        text-decoration: none;
-      }
-      .luci-chip:hover {
-        background: #58c5e8; /* like lightblue, but darker */
       }
 
       /* Scheduled, Started */
@@ -118,12 +105,6 @@ found in the LICENSE file.
                 aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
                 href$="[[build.url]]" target="_blank">
               [[group.builder]]
-            </a>
-            <a class="luci-chip"
-                hidden$="[[!group.isLuci]]"
-                title="This build is powered by LUCI, not Buildbot. Click for more info."
-                href="https://chromium.googlesource.com/infra/infra/+/master/doc/users/services/about_luci.md">
-              LUCI
             </a>
           </div>
         </template>
