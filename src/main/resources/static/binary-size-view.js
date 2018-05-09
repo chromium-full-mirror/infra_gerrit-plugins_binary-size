@@ -4,26 +4,10 @@
 (function() {
   'use strict';
 
-  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 5;
-  const BUILDBUCKET_URL = 'https://cr-buildbucket.appspot.com';
-
+  const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
-  const BuildStatus = {
-    COMPLETED: 'COMPLETED',
-    SCHEDULED: 'SCHEDULED',
-    STARTED: 'STARTED',
-  };
-
-  const BuildResult = {
-    CANCELED: 'CANCELED',
-    FAILURE: 'FAILURE',
-    SUCCESS: 'SUCCESS',
-  };
-
-  const BuildFailureReason = {
-    BUILD_FAILURE: 'BUILD_FAILURE',
-  };
+  const BUILDBUCKET_URL = 'https://cr-buildbucket.appspot.com';
 
   Polymer({
     is: 'binary-size-view',
@@ -40,21 +24,15 @@
 
       _validPatchNums: {
         type: Array,
-        // TODO(nodir): dedup change._number and revision._number.
         computed: '_computeValidPatchNums(change, revision._number)',
+        observer: '_refresh',
       },
       _pluginConfig: Object,
-      _builds: {
+      _binarySizeInfo: {
         type: Array,
         value() { return []; },
       },
-      _buildTags: {
-        type: Array,
-        computed: '_computeBuildTags(_pluginConfig, change._number, ' +
-            '_validPatchNums)',
-        observer: '_refreshBuilds',
-      },
-      _lastUpdate: String,
+      _statusString: String,
       _needsUpdate: {
         type: Boolean,
         value: false,
@@ -88,105 +66,24 @@
 
     /**
      * Reset the state of the element and fetch and display builds.
-     *
-     * @return {Promise} Resolves upon completion.
      */
     async reload() {
       const pluginName = this.plugin.getPluginName();
       const project = this.change.project;
 
-      this._pluginConfig = await this.$.client.getConfig(project, pluginName);
+      this._pluginConfig = await this.plugin.restApi().get(
+          `/projects/${encodeURIComponent(project)}/${pluginName}~config`);
       if (!this._pluginConfig) {
         console.log('binary-size plugin not configured for this project.');
         return;
       }
 
-      await this._refreshBuilds();
-    },
-
-    _displayed(buckets, builds) {
-      return (buckets && buckets.length > 0)
-        || (builds && builds.length > 0);
-    },
-
-    /**
-     * Fetch builds from Buildbucket, update view, and reset the timeout.
-     *
-     * @return {Promise} Resolves upon completion.
-     */
-    async _refreshBuilds() {
-      // These are the build fields that we actually need.
-      const buildFields = [
-        'bucket',
-        'failure_reason',
-        'id',
-        'parameters_json',
-        'result',
-        'status',
-        'tags',
-        'url',
-      ];
-      const buildSearchFields = `builds(${buildFields.join(',')})`;
-
-      if (this._buildTags.length == 0) {
-        this._updateBuilds([]);
-        return;
-      }
-
-      try {
-        await this.$.client.getOAuthToken();
-        // Send a request for each build tag.
-        const buildArrays = await Promise.all(
-            this._buildTags.map((tag) => this.$.client.searchBuilds({
-              max_builds: 500,
-              // Request a partial response.
-              fields: buildSearchFields,
-              tag,
-            }))
-        );
-
-        // Concatenate builds in all responses.
-        // Assume that the builds in the response for each tag entry in
-        // this._buildTags are mutually exclusive, because each tag
-        // represents one patchset of the CL.
-        const allBuilds = Array.prototype.concat.apply([], buildArrays);
-        allBuilds.sort((a, b) => this.$.client.compareIds(a.id, b.id));
-        this._updateBuilds(allBuilds);
-      } catch (err) {
-        this._updateIntervalMs = Math.min(MAX_UPDATE_INTERVAL_MS,
-            (1 + Math.random()) * this._updateIntervalMs * 2);
-        console.warn('Buildbucket search failed', err);
-      }
-
-      this._clearUpdateTimeout();
-      this._updateTimeoutID = window.setTimeout(
-          this._updateTimerFired.bind(this), this._updateIntervalMs);
-    },
-
-    /**
-     * Update element state based on the given fetched builds.
-     *
-     * @param {Object[]} allBuilds Array of fetched build objects.
-     */
-    _updateBuilds(allBuilds) {
-      const builds = [];
-      allBuilds.forEach((b) => {
-        let params = {};
-        try {
-          params = JSON.parse(b.parameters_json);
-        } catch (e) {
-          console.error(e);
-        }
-        builds.push(b);
-      });
-      this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
-      this._lastUpdate = new Date().toLocaleTimeString();
-      this._builds = builds;
+      await this._refresh();
     },
 
     _handleVisibilityChange(e) {
       if (!document.hidden && this._needsUpdate) {
-        this._refreshBuilds();
+        this._refresh();
         this._needsUpdate = false;
       }
     },
@@ -196,7 +93,250 @@
         this._needsUpdate = true;
         return;
       }
-      this._refreshBuilds();
+      this._refresh();
+    },
+
+    /**
+     * Fetch builds from Buildbucket, update the view with information about
+     * binary size, and update the timeout depending on success/failure.
+     */
+    async _refresh() {
+      if (!this._pluginConfig) {
+        return;
+      }
+
+      const newBinarySizeInfo = await this._tryGetNewBinarySizeInfo();
+      if (newBinarySizeInfo != null) {
+        this._binarySizeInfo = this._sortUniqueInfoRows(newBinarySizeInfo);
+        this._statusString = this._getStatusString(this._validPatchNums);
+        this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+      } else {
+        this._updateIntervalMs = Math.min(
+            MAX_UPDATE_INTERVAL_MS,
+            (1 + Math.random()) * this._updateIntervalMs * 2);
+      }
+
+      this._clearUpdateTimeout();
+      this._updateTimeoutID = window.setTimeout(
+          this._updateTimerFired.bind(this), this._updateIntervalMs);
+    },
+
+    /**
+     * Fetch builds from Buildbucket and return information about binary size,
+     * or null in case of failure.
+     */
+    async _tryGetNewBinarySizeInfo() {
+      const tryBuckets = new Set();
+      const ciBuckets = new Set();
+      this._pluginConfig.builders.forEach((pair) => {
+        tryBuckets.add(pair.tryBucket);
+        ciBuckets.add(pair.ciBucket);
+      });
+
+      let tryBuilds = await this._getBuilds(
+          tryBuckets, this._tryjobTags(this._validPatchNums));
+      if (tryBuilds == null) {
+        return null;
+      }
+      tryBuilds = this._selectRelevantBuilds(tryBuilds);
+
+      let ciBuilds = await this._getBuilds(
+          ciBuckets, this._revisionTags(tryBuilds));
+      if (ciBuilds == null) {
+        return null;
+      }
+      ciBuilds = this._selectRelevantBuilds(ciBuilds);
+
+      return this._collateBinarySizeInfoFromBuildPairs(
+          this._pluginConfig.builders, tryBuilds, ciBuilds);
+    },
+
+    /**
+     * Return the Buildbucket tags corresponding to the provided patchset
+     * numbers.
+     */
+    _tryjobTags(validPatchNums) {
+      return validPatchNums.map((patchNum) => {
+        const host = this._pluginConfig.gerritHost;
+        const changeNum = this.change._number;
+        return `buildset:patch/gerrit/${host}/${changeNum}/${patchNum}`;
+      });
+    },
+
+    /**
+     * Return the Buildbucket tags corresponding to the base revision of each
+     * of the provided builds.
+     */
+    _revisionTags(builds) {
+      const tags = builds.map((build) => {
+        const host = this._pluginConfig.gitHost;
+        const project = this.change.project;
+        const revision = build.properties.got_revision;
+        return `buildset:commit/gitiles/${host}/${project}/+/${revision}`;
+      });
+      return Array.from(new Set(tags));
+    },
+
+    /**
+     * Get builds that match any of the buckets and any of the tags.
+     */
+    async _getBuilds(buckets, tags) {
+      if (buckets.length == 0 || tags.length == 0) {
+        return [];
+      }
+      try {
+        await this.$.client.getOAuthToken();
+
+        // Send a request for each tag.
+        const buildArrays = await Promise.all(
+            tags.map((tag) => {
+              const params = new URLSearchParams({
+                  max_builds: 500,
+                  include_experimental: true,
+                  fields: 'builds(bucket,id,result_details_json,tags,url)',
+                  tag: tag,
+              });
+              buckets.forEach((bucket) => {
+                params.append('bucket', bucket);
+              });
+              return this.$.client.searchBuilds(params);
+            })
+        );
+
+        // Concatenate builds in all responses. Assume that the builds in the
+        // response for each tag entry in tags are mutually exclusive, because
+        // each tag represents one patchset of the CL.
+        return Array.prototype.concat.apply([], buildArrays);
+      } catch (err) {
+        console.warn('Buildbucket search failed', err);
+        return null;
+      }
+    },
+
+    /**
+     * Filter out builds that don't have properties needed to display binary
+     * size information. This also mutates the builds to populate properties
+     * based on result_details_json.
+     */
+    _selectRelevantBuilds(builds) {
+      return builds.filter((build) => {
+        try {
+          build.properties = JSON.parse(build.result_details_json).properties;
+        } catch (e) {
+          return false;
+        }
+        return (build.properties && build.properties.got_revision &&
+                build.properties.binary_sizes);
+      });
+    },
+
+    /**
+     * Collate the information about builds into a list of info objects.
+     * tryBuilds are tryjobs for the current CL. ciBuilds are builds that
+     * can be used as a baseline for the calculation of binary size difference,
+     * typically CI builds with base revisions that match tryBuilds.
+     */
+    _collateBinarySizeInfoFromBuildPairs(builderPairs, tryBuilds, ciBuilds) {
+      const results = [];
+
+      // For each definition of equivalent builder pairs, find builds that
+      // match the bucket/builder names, and also have a mutually matching
+      // got_revision.
+      builderPairs.forEach((pairDefinition) => {
+        const selectedTryBuilds = tryBuilds.filter(tryBuild => (
+            tryBuild.bucket === pairDefinition.tryBucket &&
+            this._getBuilder(tryBuild) === pairDefinition.tryBuilder));
+
+        const selectedCiBuilds = ciBuilds.filter(ciBuild => (
+            ciBuild.bucket === pairDefinition.ciBucket &&
+            this._getBuilder(ciBuild) === pairDefinition.ciBuilder))
+
+        selectedTryBuilds.forEach((tryBuild) => {
+          selectedCiBuilds.forEach((ciBuild) => {
+            if (tryBuild.properties.got_revision !==
+                ciBuild.properties.got_revision) {
+              return;
+            }
+            const trySizes = tryBuild.properties.binary_sizes;
+            const ciSizes = ciBuild.properties.binary_sizes;
+
+            for (const binary in trySizes) {
+              if (!ciSizes.hasOwnProperty(binary)) {
+                continue;
+              }
+              results.push({
+                  id: tryBuild.id,
+                  builder: pairDefinition.tryBuilder,
+                  binary: binary,
+                  trySize: trySizes[binary],
+                  tryUrl: tryBuild.url,
+                  ciSize: ciSizes[binary],
+                  ciUrl: ciBuild.url,
+              });
+            }
+          });
+        });
+      });
+      return results;
+    },
+
+    /**
+     * Extract the builder name from a build.
+     */
+    _getBuilder(build) {
+      const TAG_PREFIX = 'builder:';
+      for (let i = 0; i < build.tags.length; i++) {
+        const tag = build.tags[i];
+        if (tag.startsWith(TAG_PREFIX)) {
+          return tag.slice(TAG_PREFIX.length);
+        }
+      }
+      return build.properties.buildername;
+    },
+
+    /**
+     * Sort rows of binary size information by builder, and keep only the latest
+     * build for each.
+     */
+    _sortUniqueInfoRows(rows) {
+      const compareBuilderName = (a, b) => {
+        return (a.builder.localeCompare(b.builder) ||
+                a.binary.localeCompare(b.binary));
+      }
+      const compareId = (a, b) => {
+        return -this.$.client.compareIds(a.id, b.id);
+      }
+      return this._sortUniqueItems(rows, compareBuilderName, compareId);
+    },
+
+    /**
+     * Sort items by primaryCmp then by secondaryCmp. Remove consecutive items
+     * which are equal by primaryCmp.
+     */
+    _sortUniqueItems(items, primaryCmp, secondaryCmp) {
+      const sorted = items.slice().sort((a, b) => {
+        return primaryCmp(a, b) || secondaryCmp(a, b);
+      });
+      return sorted.filter((item, i) => {
+        return i == 0 || primaryCmp(sorted[i-1], item) != 0;
+      });
+    },
+
+    /**
+     * Construct a description string for the given patchset numbers.
+     */
+    _getStatusString(validPatchNums) {
+      let patchStatus = '';
+      if (validPatchNums) {
+        if (validPatchNums.length === 1) {
+          patchStatus = `Showing results from patch set ${validPatchNums[0]}. `;
+        } else {
+          const begin = Math.min(...validPatchNums);
+          const end = Math.max(...validPatchNums);
+          patchStatus = `Showing results from patch sets ${begin}-${end}. `;
+        }
+      }
+      return patchStatus + 'Last updated at ' + new Date().toLocaleTimeString();
     },
 
     /**
@@ -244,129 +384,35 @@
     },
 
     /**
-     * Construct a list of build tags used to query Buildbucket.
-     *
-     * @param {Object} config The config object for this project.
-     * @param {number} changeNum The legacy numeric ID of the change.
-     * @param {number[]} validPatchNums Patchset numbers to fetch builds for.
-     * @return {string[]} Build tags to use to query Buildbucket.
+     * Convert a positive number of bytes to a human-readable string.
      */
-    _computeBuildTags(config, changeNum, validPatchNums) {
-      if (!config) {
-        return [];
+    _humanByteSize(bytes) {
+      const units = ['B', 'KiB', 'MiB', 'GiB'];
+      const decPoints = [0, 2, 3, 4];
+      let unitIndex = 0;
+      while (Math.abs(bytes) >= 2048 && unitIndex < units.length - 1) {
+        bytes /= 1024;
+        unitIndex += 1;
       }
-      return validPatchNums.map((patchNum) => {
-        return 'buildset:patch/gerrit/' + config.gerritHost + '/' +
-            changeNum + '/' + patchNum;
-      });
-    },
-
-    _computeTitleText(builds) {
-      return (builds.length === 0 ? 'No ' : '') + 'Tryjobs';
+      return `${bytes.toFixed(decPoints[unitIndex])} ${units[unitIndex]}`;
     },
 
     /**
-     * Construct a description string for the given patchset numbers.
-     *
-     * @param {number[]} validPatchNums List of patchset numbers.
-     * @return {string} A description to show in the UI.
-     * */
-    _computePatchsetDescriptor(validPatchNums) {
-      if (!validPatchNums) {
-        return '';
-      } else if (validPatchNums.length === 1) {
-        return 'Showing jobs from patch set ' + validPatchNums[0] + ', ';
+     * Convert a difference between two numbers of bytes to a human-readable
+     * string, with plus or minus in front.
+     */
+    _humanByteSizeDelta(before, after) {
+      if (after > before) {
+        return '+' + this._humanByteSize(after - before);
+      } else if (after < before) {
+        return '\u2212' + this._humanByteSize(before - after);
       } else {
-        return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) +
-              '-' + Math.max(...validPatchNums) + ', ';
+        return '0';
       }
     },
 
-    /**
-     * Extract the builder name from a Build object.
-     *
-     * Schema for Build objects: https://goo.gl/3C662A
-     *
-     * @param {Build} build A build.
-     * @return {?string} The builder name string, null if not found.
-     */
-    getBuilder(build) {
-      const TAG_PREFIX = 'builder:';
-      for (let i = 0; i < build.tags.length; i++) {
-        const tag = build.tags[i];
-        if (tag.startsWith(TAG_PREFIX)) {
-          return tag.slice(TAG_PREFIX.length);
-        }
-      }
-      return null;
-    },
-
-    /**
-     * Group builds for display.
-     *
-     * Each group in the returned list has a list of builds for a particular
-     * builder. Note that this means that if there are
-     * multiple builds in the same builder but different buckets that are all
-     * LUCI or all non-LUCI, they will be grouped together.
-     *
-     * @param {Build[]} builds Build objects.
-     * @return {{builder: string, builds: Build[]}[]}
-     *     A list of group objects, sorted by builder, each of
-     *     which contains a list of builds in the group.
-     */
-    groupBuilds(builds) {
-      if (!builds || builds.length == 0) {
-        return [];
-      }
-
-      // Build order is deterministic and results are always ordered
-      // newest-to-oldest. Reverse the order.
-      builds = builds.slice();
-      builds.reverse();
-
-      const groups = {};
-      builds.forEach(build => {
-        const builder = this.getBuilder(build);
-        if (!builder) {
-          // Ignore the build. We cannot display it.
-          return;
-        }
-        let group = groups[builder];
-        if (!group) {
-          group = {
-            builder,
-            builds: [],
-          };
-          groups[builder] = group;
-        }
-        group.builds.push(build);
-      });
-
-      return Object.keys(groups).sort().map(k => groups[k]);
-    },
-
-    _getBuildClass(build) {
-      switch (build.status) {
-        case BuildStatus.SCHEDULED:
-          return 'scheduled';
-
-        case BuildStatus.STARTED:
-          return 'started';
-
-        case BuildStatus.COMPLETED:
-          switch (build.result) {
-            case BuildResult.SUCCESS:
-              return 'success';
-            case BuildResult.FAILURE:
-              if (build.failure_reason === BuildFailureReason.BUILD_FAILURE) {
-                return 'failure';
-              }
-              return 'infra-failure';
-            case BuildResult.CANCELED:
-              return 'canceled';
-          }
-      }
-      return '';
+    _subtract(a, b) {
+      return a - b;
     },
   });
 })();

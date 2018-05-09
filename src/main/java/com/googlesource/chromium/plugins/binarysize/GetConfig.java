@@ -26,11 +26,6 @@ import java.util.Set;
 @Singleton
 class GetConfig implements RestReadView<ProjectResource> {
   private static final Logger LOG = LoggerFactory.getLogger(GetConfig.class);
-  private static final String HOST_SECTION = "host";
-  private static final String GIT = "git";
-  private static final String GERRIT = "gerrit";
-  private static final String BUCKET_SECTION = "bucket";
-  private static final String BUILDER_KEY = "builder";
   private final PluginConfigFactory config;
   private final String pluginName;
 
@@ -48,17 +43,21 @@ class GetConfig implements RestReadView<ProjectResource> {
     LOG.info("Found sections: {}", cfg.getSections());
 
     BinarySizeConfig result = new BinarySizeConfig();
-    result.gitHost = cfg.getString(HOST_SECTION, null, GIT);
-    result.gerritHost = cfg.getString(HOST_SECTION, null, GERRIT);
+    result.gitHost = cfg.getString("host", null, "git");
+    result.gerritHost = cfg.getString("host", null, "gerrit");
 
-    Set<String> bucketSections = cfg.getSubsections(BUCKET_SECTION);
-    for (String subsection : bucketSections) {
-      LOG.info("Found bucket: {}", subsection);
-      Bucket bucket = new Bucket();
-      bucket.name = subsection;
-      bucket.builders = new ArrayList<String>(Arrays.asList(
-            cfg.getStringList(BUCKET_SECTION, subsection, BUILDER_KEY)));
-      result.buckets.add(bucket);
+    Set<String> builderSections = cfg.getSubsections("builder");
+    for (String tryBuilder : builderSections) {
+      String ciBuilder = cfg.getString("builder", tryBuilder, "base");
+      LOG.info("Found builder '{}' with base '{}'", tryBuilder, ciBuilder);
+      BuilderPair pair = new BuilderPair();
+      String[] tryParts = tryBuilder.split("/", 2);
+      pair.tryBucket = tryParts[0];
+      pair.tryBuilder = tryParts[1];
+      String[] ciParts = ciBuilder.split("/", 2);
+      pair.ciBucket = ciParts[0];
+      pair.ciBuilder = ciParts[1];
+      result.builders.add(pair);
     }
 
     return result;
@@ -71,15 +70,21 @@ class GetConfig implements RestReadView<ProjectResource> {
     @SerializedName("gerritHost")
     String gerritHost;
 
-    @SerializedName("buckets")
-    List<Bucket> buckets = new ArrayList<>();
+    @SerializedName("builders")
+    List<BuilderPair> builders = new ArrayList<>();
   }
 
-  static class Bucket {
-    @SerializedName("name")
-    String name;
+  static class BuilderPair {
+    @SerializedName("tryBucket")
+    String tryBucket;
 
-    @SerializedName("builders")
-    List<String> builders;
+    @SerializedName("tryBuilder")
+    String tryBuilder;
+
+    @SerializedName("ciBucket")
+    String ciBucket;
+
+    @SerializedName("ciBuilder")
+    String ciBuilder;
   }
 }

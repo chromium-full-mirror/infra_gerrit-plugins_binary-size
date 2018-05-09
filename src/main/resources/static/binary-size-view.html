@@ -31,135 +31,64 @@ found in the LICENSE file.
         font-size: 1.17em;
         margin-right: 1em;
       }
-      .header .separator {
-        background-color: rgba(0, 0, 0, .3);
-        height: 1.5em;
-        margin: 0 .6em;
-        width: 1px;
-        border: 0;
-      }
-      .header .separator.transparent {
-        background-color: transparent;
-      }
       .header .update {
         color: rgba(0, 0, 0, .7);
       }
-
-      .builds {
-        display: flex;
-        flex-wrap: wrap;
-        padding: .5em 0 0 .5em;
+      table {
+        border-collapse: collapse;
       }
-      .group {
-        border: 1px solid #ccc;
-        display: flex;
-        margin: 0 .5em .5em 0;
+      th, td {
+        padding: .2em .4em;
+        text-align: left;
       }
-      .build {
-        display: flex;
-        font-size: .9em;
-        margin-right: 1px;
-        max-width: 1.35em;
-        overflow: hidden;
-        padding: .45em 0em .45em 1.35em;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      td {
+        border-top: 1px solid #ddd;
       }
-      .build:last-of-type {
-        margin-right: 0;
-        max-width: none;
+      td.size {
+        text-align: right;
       }
-      .build .title {
+      a {
+        color: #1a4494;
         text-decoration: none;
-        color: #000;
-        margin-right: .45em;
       }
-      .build .title:hover {
+      a:hover {
         text-decoration: underline;
       }
-      .build .title::before {
-        background-position: center;
-        background-repeat: no-repeat;
-        background-size: 12px;
-        content: ' ';
-        display: block;
-        height: 1em;
-        width: 1em;
-        position: absolute;
-        margin-top: .25em;
-        margin-left: -1.2em;
-      }
-
-      /* Scheduled, Started */
-      .build.scheduled {
-        background-color: #e0e0e0;
-      }
-      .build.started {
-        background-color: #ffeb3b;
-      }
-      .build.started .title::before,
-      .build.scheduled .title::before {
-        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/more_horiz_black_18dp.png");
-      }
-
-      /* Success */
-      .build.success {
-        background-color: #8bc34a;
-      }
-      .build.success .title::before {
-        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/check_black_18dp.png");
-      }
-
-      /* Failure */
-      .build.failure {
-        background-color: #f44336;
-        color: #fff;
-      }
-      .build.failure .title {
-        color: #fff;
-      }
-      .build.failure .title::before {
-        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/close_black_18dp.png");
-      }
-
-      /* Infra failure, Canceled */
-      .build.infra-failure,
-      .build.canceled {
-        background-color: #ba68c8;
-      }
-      .build.infra-failure .title::before {
-        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/error_outline_black_18dp.png");
-      }
-      .build.canceled .title::before {
-        background-image: url("https://www.gstatic.com/images/icons/material/system/1x/do_not_disturb_black_18dp.png");
-      }
     </style>
-    <div hidden$="[[!_displayed(_pluginConfig.buckets, _builds)]]">
+    <template is="dom-if" if="[[_binarySizeInfo.length]]">
       <div class="header container">
         <div class="container">
-          <h3 class="label">[[_computeTitleText(_builds)]]</h3>
-          <div class="update">
-            [[_computePatchsetDescriptor(_validPatchNums)]]
-            Last updated at [[_lastUpdate]]
-          </div>
+          <h3 class="label">Binary size changes</h3>
+          <div class="update">[[_statusString]]</div>
         </div>
       </div>
       <section class="builds">
-        <template is="dom-repeat" items="[[groupBuilds(_builds)]]" as="group">
-          <div class="group">
-            <template is="dom-repeat" items="[[group.builds]]" as="build">
-              <div class$="build [[_getBuildClass(build)]]">
-                <a class="title"
-                    aria-label$="[[group.builder]] [[_getBuildClass(build)]]"
-                    href$="[[build.url]]" target="_blank">
-                  [[group.builder]]
-                </a>
-              </div>
-            </template>
-          </div>
-        </template>
+        <table>
+          <tr>
+            <th>Size before</th>
+            <th>Size after</th>
+            <th>Delta</th>
+            <th>File</th>
+            <th>Builder</td>
+          </tr>
+          <template is="dom-repeat" items="[[_binarySizeInfo]]" as="row">
+            <tr>
+              <td class="size" title="[[row.ciSize]] B">
+                <a href="[[row.ciUrl]]" target="blank">[[_humanByteSize(row.ciSize)]]</a>
+              </td>
+              <td class="size" title="[[row.trySize]] B">
+                <a href="[[row.tryUrl]]" target="blank">[[_humanByteSize(row.trySize)]]</a>
+              </td>
+              <td class="size" title="[[_subtract(row.trySize, row.ciSize)]] B">
+                [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
+              </td>
+              <td>[[row.binary]]</td>
+              <td>[[row.builder]]</td>
+            </tr>
+          </template>
+        </table>
       </section>
-    </div>
+    </template>
     <cr-buildbucket-client
         id="client" base-url="[[baseUrl]]" plugin="[[plugin]]"></cr-buildbucket-client>
   </template>
