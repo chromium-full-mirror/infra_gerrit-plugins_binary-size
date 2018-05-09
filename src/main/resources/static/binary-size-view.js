@@ -9,6 +9,22 @@
 
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
+  const BuildStatus = {
+    COMPLETED: 'COMPLETED',
+    SCHEDULED: 'SCHEDULED',
+    STARTED: 'STARTED',
+  };
+
+  const BuildResult = {
+    CANCELED: 'CANCELED',
+    FAILURE: 'FAILURE',
+    SUCCESS: 'SUCCESS',
+  };
+
+  const BuildFailureReason = {
+    BUILD_FAILURE: 'BUILD_FAILURE',
+  };
+
   Polymer({
     is: 'binary-size-view',
 
@@ -32,25 +48,13 @@
         type: Array,
         value() { return []; },
       },
-      _expBuilds: {
-        type: Array,
-        value() { return []; },
-      },
       _buildTags: {
         type: Array,
         computed: '_computeBuildTags(_pluginConfig, change._number, ' +
             '_validPatchNums)',
         observer: '_refreshBuilds',
       },
-      _loggedIn: {
-        type: Boolean,
-        value: false,
-      },
       _lastUpdate: String,
-      _showExpBuilds: {
-        type: Boolean,
-        value: false,
-      },
       _needsUpdate: {
         type: Boolean,
         value: false,
@@ -100,14 +104,9 @@
       await this._refreshBuilds();
     },
 
-    _displayed(buckets, builds, expBuilds) {
+    _displayed(buckets, builds) {
       return (buckets && buckets.length > 0)
-        || (builds && builds.length > 0)
-        || (expBuilds && expBuilds.length > 0);
-    },
-
-    _handleAuthChange(e) {
-      this._loggedIn = !!e.detail.loggedIn;
+        || (builds && builds.length > 0);
     },
 
     /**
@@ -171,7 +170,6 @@
      */
     _updateBuilds(allBuilds) {
       const builds = [];
-      const experimentalBuilds = [];
       allBuilds.forEach((b) => {
         let params = {};
         try {
@@ -179,17 +177,11 @@
         } catch (e) {
           console.error(e);
         }
-        if (params.properties &&
-            params.properties.category === 'cq_experimental') {
-          experimentalBuilds.push(b);
-        } else {
-          builds.push(b);
-        }
+        builds.push(b);
       });
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       this._lastUpdate = new Date().toLocaleTimeString();
       this._builds = builds;
-      this._expBuilds = experimentalBuilds;
     },
 
     _handleVisibilityChange(e) {
@@ -288,6 +280,93 @@
         return 'Showing jobs from patch sets ' + Math.min(...validPatchNums) +
               '-' + Math.max(...validPatchNums) + ', ';
       }
+    },
+
+    /**
+     * Extract the builder name from a Build object.
+     *
+     * Schema for Build objects: https://goo.gl/3C662A
+     *
+     * @param {Build} build A build.
+     * @return {?string} The builder name string, null if not found.
+     */
+    getBuilder(build) {
+      const TAG_PREFIX = 'builder:';
+      for (let i = 0; i < build.tags.length; i++) {
+        const tag = build.tags[i];
+        if (tag.startsWith(TAG_PREFIX)) {
+          return tag.slice(TAG_PREFIX.length);
+        }
+      }
+      return null;
+    },
+
+    /**
+     * Group builds for display.
+     *
+     * Each group in the returned list has a list of builds for a particular
+     * builder. Note that this means that if there are
+     * multiple builds in the same builder but different buckets that are all
+     * LUCI or all non-LUCI, they will be grouped together.
+     *
+     * @param {Build[]} builds Build objects.
+     * @return {{builder: string, builds: Build[]}[]}
+     *     A list of group objects, sorted by builder, each of
+     *     which contains a list of builds in the group.
+     */
+    groupBuilds(builds) {
+      if (!builds || builds.length == 0) {
+        return [];
+      }
+
+      // Build order is deterministic and results are always ordered
+      // newest-to-oldest. Reverse the order.
+      builds = builds.slice();
+      builds.reverse();
+
+      const groups = {};
+      builds.forEach(build => {
+        const builder = this.getBuilder(build);
+        if (!builder) {
+          // Ignore the build. We cannot display it.
+          return;
+        }
+        let group = groups[builder];
+        if (!group) {
+          group = {
+            builder,
+            builds: [],
+          };
+          groups[builder] = group;
+        }
+        group.builds.push(build);
+      });
+
+      return Object.keys(groups).sort().map(k => groups[k]);
+    },
+
+    _getBuildClass(build) {
+      switch (build.status) {
+        case BuildStatus.SCHEDULED:
+          return 'scheduled';
+
+        case BuildStatus.STARTED:
+          return 'started';
+
+        case BuildStatus.COMPLETED:
+          switch (build.result) {
+            case BuildResult.SUCCESS:
+              return 'success';
+            case BuildResult.FAILURE:
+              if (build.failure_reason === BuildFailureReason.BUILD_FAILURE) {
+                return 'failure';
+              }
+              return 'infra-failure';
+            case BuildResult.CANCELED:
+              return 'canceled';
+          }
+      }
+      return '';
     },
   });
 })();
