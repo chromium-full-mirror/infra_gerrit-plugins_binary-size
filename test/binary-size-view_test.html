@@ -96,7 +96,7 @@ found in the LICENSE file.
 
       assert.deepEqual(
           await element._getBuilds(['some.bucket', 'a.b.c'],
-                                  ['buildset:foo/bar', 'baz']),
+                                   ['buildset:foo/bar', 'baz']),
           ['build1', 'build2', 'build3']);
       const params = searchBuilds.getCall(0).args[0];
       assert.deepEqual(params.getAll('tag'), ['buildset:foo/bar']);
@@ -171,7 +171,6 @@ found in the LICENSE file.
           {bucket: 'bucket.try', tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
            properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
-
       ], [
           {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
            id: '8', url: 'http://example.org/Builder%201/8',
@@ -191,7 +190,6 @@ found in the LICENSE file.
       assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
           {bucket: 'bucket.try', tags: ['builder:builder1'],
            properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
-
       ], [
           {bucket: 'other.ci', tags: ['builder:Builder 1'],
            properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1338}}},
@@ -202,7 +200,6 @@ found in the LICENSE file.
       assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
           {bucket: 'bucket.try', tags: ['builder:builder1'],
            properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
-
       ], [
           {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
            properties: {got_revision: 'deadbeef', binary_sizes: {'b': 1338}}},

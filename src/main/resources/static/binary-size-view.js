@@ -243,13 +243,13 @@
       // match the bucket/builder names, and also have a mutually matching
       // got_revision.
       builderPairs.forEach((pairDefinition) => {
-        const selectedTryBuilds = tryBuilds.filter(tryBuild => (
+        const selectedTryBuilds = tryBuilds.filter((tryBuild) => (
             tryBuild.bucket === pairDefinition.tryBucket &&
             this._getBuilder(tryBuild) === pairDefinition.tryBuilder));
 
-        const selectedCiBuilds = ciBuilds.filter(ciBuild => (
+        const selectedCiBuilds = ciBuilds.filter((ciBuild) => (
             ciBuild.bucket === pairDefinition.ciBucket &&
-            this._getBuilder(ciBuild) === pairDefinition.ciBuilder))
+            this._getBuilder(ciBuild) === pairDefinition.ciBuilder));
 
         selectedTryBuilds.forEach((tryBuild) => {
           selectedCiBuilds.forEach((ciBuild) => {
@@ -302,10 +302,10 @@
       const compareBuilderName = (a, b) => {
         return (a.builder.localeCompare(b.builder) ||
                 a.binary.localeCompare(b.binary));
-      }
+      };
       const compareId = (a, b) => {
         return -this.$.client.compareIds(a.id, b.id);
-      }
+      };
       return this._sortUniqueItems(rows, compareBuilderName, compareId);
     },
 
