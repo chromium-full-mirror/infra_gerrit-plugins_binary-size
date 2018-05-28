@@ -104,6 +104,10 @@
       if (!this._pluginConfig) {
         return;
       }
+      if (!this.$.client || !this.$.client.searchBuilds) {
+        console.error('The "binary-size" plugin requires the "buildbucket"' +
+                      ' plugin for searching builds. Please activate both.');
+      }
 
       const newBinarySizeInfo = await this._tryGetNewBinarySizeInfo();
       if (newBinarySizeInfo != null) {

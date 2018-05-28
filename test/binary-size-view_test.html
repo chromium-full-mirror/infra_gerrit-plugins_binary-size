@@ -53,7 +53,11 @@ found in the LICENSE file.
           _number: 1,
         },
       });
-      element.$.client.getOAuthToken = async () => {};
+      element.$.client = {
+          getOAuthToken: async () => null,
+          searchBuilds: async () => [],
+          compareIds: (a, b) => b - a,
+      }
       sandbox = sinon.sandbox.create();
     });
 
