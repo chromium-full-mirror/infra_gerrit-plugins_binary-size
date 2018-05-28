@@ -78,7 +78,7 @@ found in the LICENSE file.
     });
 
     test('_humanByteSizeDelta zero', () => {
-      assert.equal(element._humanByteSizeDelta(0, 0), '0');
+      assert.equal(element._humanByteSizeDelta(0, 0), '—');
     });
 
     test('_humanByteSizeDelta positive', () => {
@@ -87,6 +87,10 @@ found in the LICENSE file.
 
     test('_humanByteSizeDelta negative', () => {
       assert.equal(element._humanByteSizeDelta(123456, 0), '−120.56 KiB');
+    });
+
+    test('_percentSizeDelta negative', () => {
+      assert.equal(element._percentSizeDelta(10000000, 9686630), '−3.1337%');
     });
 
     test('_getBuilds', async () => {

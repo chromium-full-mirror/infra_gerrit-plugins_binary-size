@@ -398,17 +398,40 @@
     },
 
     /**
+     * Return a plus for positive numbers, a minus for negative numbers.
+     */
+    _signFor(number) {
+      if (number > 0) {
+        return '+';
+      } else if (number < 0) {
+        return '\u2212'; // MINUS SIGN
+      } else {
+        return '';
+      }
+    },
+
+    /**
      * Convert a difference between two numbers of bytes to a human-readable
      * string, with plus or minus in front.
      */
     _humanByteSizeDelta(before, after) {
-      if (after > before) {
-        return '+' + this._humanByteSize(after - before);
-      } else if (after < before) {
-        return '\u2212' + this._humanByteSize(before - after);
-      } else {
-        return '0';
+      const delta = after - before;
+      if (delta == 0) {
+        return '\u2014'; // EM DASH
       }
+      return this._signFor(delta) + this._humanByteSize(Math.abs(delta));
+    },
+
+    /**
+     * Convert a difference between two numbers to a percentage with 4 decimal
+     * places, with plus or minus in front.
+     */
+    _percentSizeDelta(before, after) {
+      const delta = ((after - before) / before) * 100;
+      if (delta == 0) {
+        return '\u2014'; // EM DASH
+      }
+      return this._signFor(delta) + Math.abs(delta).toFixed(4) + '%';
     },
 
     _subtract(a, b) {
