@@ -37,15 +37,6 @@ caching period or need to restart the server.
 
 ## Development
 
-### To use with the local testsite
-
-Use the script run-with-testsite.sh; this rebuilds the plugin with
-bazel, copies it over and restarts the local testsite. Example invocation:
-
-```
-GERRIT_DIR=~/gerrit GERRIT_TESTSITE_DIR=~/testsite ./run-with-testsite.sh
-```
-
 ### To use with the polygerrit-ui server against live data
 
 Use the script run-with-prod-data.sh; this creates a temporary directory

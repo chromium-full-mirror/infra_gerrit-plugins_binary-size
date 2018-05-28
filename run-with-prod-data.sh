@@ -11,16 +11,9 @@ set -eu
 
 readonly SCRIPT_DIR=$(realpath "$(dirname "${0}")")
 readonly GERRIT_DIR=$(realpath "${GERRIT_DIR:-${SCRIPT_DIR}/../..}")
-readonly GERRIT_HOST="${GERRIT_HOST:-chromium-review.googlesource.com}"
-readonly PLUGIN_PATH=$(realpath --relative-to="$GERRIT_DIR" \
-    "$SCRIPT_DIR/src/main/resources/static/binary-size.html")
+readonly PLUGINS_PATH=$(realpath --relative-to="$GERRIT_DIR" "$SCRIPT_DIR/..")
+readonly GERRIT_HOST="${GERRIT_HOST:-webrtc-review.googlesource.com}"
 
-echo "Using ${SCRIPT_DIR} as binary-size plugin directory."
-echo "Using ${GERRIT_DIR} as Gerrit directory."
-echo "Using ${GERRIT_HOST} as Gerrit host."
-echo "Using ${PLUGIN_PATH} as path to plugin web UI entry point."
-
-(cd "${GERRIT_DIR}" && \
-    polygerrit-ui/run-server.sh \
-    --host="${GERRIT_HOST}" \
-    --plugins="$PLUGIN_PATH")
+(set -x &&
+    cd "${GERRIT_DIR}" &&
+    polygerrit-ui/run-server.sh --plugins="$PLUGINS_PATH" --host="$GERRIT_HOST")
