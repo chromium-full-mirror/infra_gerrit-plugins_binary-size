@@ -7,16 +7,12 @@
   const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
   const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
-  const BUILDBUCKET_URL = 'https://cr-buildbucket.appspot.com';
+  const BUILDBUCKET_HOST = 'cr-buildbucket.appspot.com';
 
   Polymer({
     is: 'binary-size-view',
 
     properties: {
-      baseUrl: {
-        type: String,
-        value: BUILDBUCKET_URL,
-      },
       plugin: Object,
       projectName: String,
       change: Object,
@@ -104,7 +100,7 @@
       if (!this._pluginConfig) {
         return;
       }
-      if (!this.$.client || !this.$.client.searchBuilds) {
+      if (!window.buildbucket) {
         console.error('The "binary-size" plugin requires the "buildbucket"' +
                       ' plugin for searching builds. Please activate both.');
       }
@@ -189,7 +185,7 @@
         return [];
       }
       try {
-        await this.$.client.getOAuthToken();
+        const bb = new window.buildbucket.BuildbucketV1Client(BUILDBUCKET_HOST);
 
         // Send a request for each tag.
         const buildArrays = await Promise.all(
@@ -203,7 +199,7 @@
               buckets.forEach((bucket) => {
                 params.append('bucket', bucket);
               });
-              return this.$.client.searchBuilds(params);
+              return bb.searchBuilds(params);
             })
         );
 
@@ -308,7 +304,7 @@
                 a.binary.localeCompare(b.binary));
       };
       const compareId = (a, b) => {
-        return -this.$.client.compareIds(a.id, b.id);
+        return -window.buildbucket.compareBuildIds(a.id, b.id);
       };
       return this._sortUniqueItems(rows, compareBuilderName, compareId);
     },

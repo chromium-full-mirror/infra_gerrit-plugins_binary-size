@@ -53,11 +53,17 @@ found in the LICENSE file.
           _number: 1,
         },
       });
-      element.$.client = {
-          getOAuthToken: async () => null,
-          searchBuilds: async () => [],
-          compareIds: (a, b) => b - a,
-      }
+
+      window.buildbucket = {
+        getAccessToken: async () => null,
+        compareBuildIds: (a, b) => b - a,
+        BuildbucketV1Client: class {
+          async searchBuilds() {
+            return [];
+          }
+        },
+      };
+
       sandbox = sinon.sandbox.create();
     });
 
@@ -98,7 +104,8 @@ found in the LICENSE file.
     });
 
     test('_getBuilds', async () => {
-      const searchBuilds = sandbox.stub(element.$.client, 'searchBuilds');
+      const searchBuilds = sandbox.stub(
+          window.buildbucket.BuildbucketV1Client.prototype, 'searchBuilds');
       searchBuilds.onCall(0).returns(Promise.resolve(['build1', 'build2']));
       searchBuilds.onCall(1).returns(Promise.resolve(['build3']));
 
@@ -252,7 +259,8 @@ found in the LICENSE file.
 
     test('exponential backoff', async () => {
       assert.isNotOk(element._updateTimeoutID);
-      sandbox.stub(element.$.client, 'searchBuilds',
+      sandbox.stub(
+          window.buildbucket.BuildbucketV1Client.prototype, 'searchBuilds',
           () => Promise.reject('nope'));
       const timeoutMs = element._updateIntervalMs;
       await element._refresh();
