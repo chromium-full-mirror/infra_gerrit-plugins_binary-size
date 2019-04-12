@@ -34,8 +34,7 @@ class GetConfig implements RestReadView<ProjectResource> {
   @Override
   public BinarySizeConfig apply(ProjectResource project) throws NoSuchProjectException {
     LOG.info("Getting config for {}...", project.getName());
-    Config cfg = config.getProjectPluginConfigWithInheritance(
-        project.getNameKey(), pluginName);
+    Config cfg = config.getProjectPluginConfigWithInheritance(project.getNameKey(), pluginName);
     LOG.info("Found sections: {}", cfg.getSections());
 
     BinarySizeConfig result = new BinarySizeConfig();

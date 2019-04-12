@@ -11,14 +11,12 @@ import com.google.gerrit.extensions.restapi.RestApiModule;
 import com.google.gerrit.extensions.webui.JavaScriptPlugin;
 import com.google.gerrit.extensions.webui.WebUiPlugin;
 
-/**
- * A Gerrit UI plugin for displaying differences in sizes of selected binary files.
- */
+/** A Gerrit UI plugin for displaying differences in sizes of selected binary files. */
 public class BinarySizeModule extends RestApiModule {
   @Override
   protected void configure() {
-    DynamicSet.bind(binder(), WebUiPlugin.class).toInstance(
-        new JavaScriptPlugin("binary-size.html"));
+    DynamicSet.bind(binder(), WebUiPlugin.class)
+        .toInstance(new JavaScriptPlugin("binary-size.html"));
 
     get(PROJECT_KIND, "config").to(GetConfig.class);
   }
