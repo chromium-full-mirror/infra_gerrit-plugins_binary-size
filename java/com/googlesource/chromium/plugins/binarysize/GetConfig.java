@@ -5,6 +5,7 @@
 package com.googlesource.chromium.plugins.binarysize;
 
 import com.google.gerrit.extensions.annotations.PluginName;
+import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestReadView;
 import com.google.gerrit.server.config.PluginConfigFactory;
 import com.google.gerrit.server.project.NoSuchProjectException;
@@ -32,7 +33,7 @@ class GetConfig implements RestReadView<ProjectResource> {
   }
 
   @Override
-  public BinarySizeConfig apply(ProjectResource project) throws NoSuchProjectException {
+  public Response<BinarySizeConfig> apply(ProjectResource project) throws NoSuchProjectException {
     LOG.info("Getting config for {}...", project.getName());
     Config cfg = config.getProjectPluginConfigWithInheritance(project.getNameKey(), pluginName);
     LOG.info("Found sections: {}", cfg.getSections());
@@ -55,7 +56,7 @@ class GetConfig implements RestReadView<ProjectResource> {
       result.builders.add(pair);
     }
 
-    return result;
+    return Response.ok(result);
   }
 
   static class BinarySizeConfig {
