@@ -4,7 +4,6 @@ bower_components
 /.settings
 /.project
 /bazel-bin
-/bazel-genfiles
 /bazel-gerrit
 /bazel-out
 /bazel-testlogs
