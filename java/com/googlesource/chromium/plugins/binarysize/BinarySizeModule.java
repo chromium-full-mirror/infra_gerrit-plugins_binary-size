@@ -16,7 +16,7 @@ public class BinarySizeModule extends RestApiModule {
   @Override
   protected void configure() {
     DynamicSet.bind(binder(), WebUiPlugin.class)
-        .toInstance(new JavaScriptPlugin("binary-size.html"));
+        .toInstance(new JavaScriptPlugin("binary-size.js"));
 
     get(PROJECT_KIND, "config").to(GetConfig.class);
   }
