@@ -150,14 +150,14 @@ class BinarySizeView extends Polymer.Element {
     });
 
     let tryBuilds = await this._getBuilds(
-        tryBuckets, this._tryjobTags(this._validPatchNums));
+        tryBuckets, this._gerritChanges(this._validPatchNums), []);
     if (tryBuilds == null) {
       return null;
     }
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
 
     let ciBuilds = await this._getBuilds(
-        ciBuckets, this._revisionTags(tryBuilds));
+        ciBuckets, [], this._revisionTags(tryBuilds));
     if (ciBuilds == null) {
       return null;
     }
@@ -170,60 +170,95 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Return the Buildbucket tags corresponding to the provided patchset numbers.
    */
-  _tryjobTags(validPatchNums) {
+  _gerritChanges(validPatchNums) {
     return validPatchNums.map((patchNum) => {
       const host = this._pluginConfig.gerritHost;
       const changeNum = this.change._number;
-      return `buildset:patch/gerrit/${host}/${changeNum}/${patchNum}`;
+      return {
+        host: host,
+        project: this.change.project,
+        change: changeNum,
+        patchset: patchNum,
+      }
     });
   }
 
   /**
    * Return the Buildbucket tags corresponding to the base revision of each
    * of the provided builds.
+   * TODO(crbug.com/1095819): switch to outputGitilesCommit.
    */
   _revisionTags(builds) {
-    const tags = builds.map((build) => {
+    const tags = new Map();
+    builds.forEach((build) => {
       const host = this._pluginConfig.gitHost;
       const project = this.change.project;
-      const revision = build.properties.got_revision;
-      return `buildset:commit/gitiles/${host}/${project}/+/${revision}`;
+      const revision = build.output.properties.got_revision;
+      const value = `commit/gitiles/${host}/${project}/+/${revision}`;
+      tags.set(value, {
+        key: 'buildset',
+        value: value,
+      });
     });
-    return Array.from(new Set(tags));
+    return Array.from(tags.values());
   }
 
   /**
    * Get builds that match any of the buckets and any of the tags.
    */
-  async _getBuilds(buckets, tags) {
-    if (buckets.length == 0 || tags.length == 0) {
+  async _getBuilds(buckets, gerritChanges, tags) {
+    if (buckets.length === 0 ||
+        (tags.length === 0 && gerritChanges.length === 0)) {
       return [];
     }
+    const bb = new window.buildbucket.BuildbucketV2Client(BUILDBUCKET_HOST);
+    const buildFields = 'builds.*.builder,builds.*.output.properties.fields.binarySizes,builds.*.output.properties.fields.gotRevision';
+
     try {
-      const bb = new window.buildbucket.BuildbucketV1Client(BUILDBUCKET_HOST);
-
-      // Send a request for each tag.
-      const buildArrays = await Promise.all(
-          tags.map((tag) => {
-            const params = new URLSearchParams({
-                max_builds: 500,
-                include_experimental: true,
-                fields: 'builds(bucket,id,result_details_json,tags,url)',
-                tag: tag,
-            });
-            buckets.forEach((bucket) => {
-              params.append('bucket', bucket);
-            });
-            return bb.searchBuilds(params);
-          })
-      );
-
+      const requests = [];
+      buckets.forEach((bucket) => {
+        tags.forEach((tag) => {
+          requests.push({
+            searchBuilds: {
+              predicate: {
+                builder: window.buildbucket.convertLegacyBucket(bucket),
+                tags: [tag],
+                includeExperimental: true,
+              },
+              fields: buildFields,
+              pageSize: 500,
+            }
+          });
+        });
+        gerritChanges.forEach((gerritChange) => {
+          requests.push({
+            searchBuilds: {
+              predicate: {
+                builder: window.buildbucket.convertLegacyBucket(bucket),
+                gerritChanges: [gerritChange],
+                includeExperimental: true,
+              },
+              fields: buildFields,
+              pageSize: 500,
+            }
+          });
+        });
+      });
+      const res = await bb.batch({requests: requests});
+      const builds = res['responses'].map((response) => {
+        if ('error' in response) {
+          console.error('Buildbucket response contains error',
+                        response['error']);
+          return [];
+        }
+        return response['searchBuilds']['builds'];
+      });
       // Concatenate builds in all responses. Assume that the builds in the
       // response for each tag entry in tags are mutually exclusive, because
       // each tag represents one patchset of the CL.
-      return Array.prototype.concat.apply([], buildArrays);
+      return Array.prototype.concat.apply([], builds);
     } catch (err) {
-      console.warn('Buildbucket search failed', err);
+      console.error('Buildbucket search failed', err);
       return null;
     }
   }
@@ -235,13 +270,12 @@ class BinarySizeView extends Polymer.Element {
    */
   _selectRelevantBuilds(builds) {
     return builds.filter((build) => {
-      try {
-        build.properties = JSON.parse(build.result_details_json).properties;
-      } catch (e) {
+      if (!build.output || !build.output.properties) {
         return false;
       }
-      return (build.properties && build.properties.got_revision &&
-              build.properties.binary_sizes);
+      const properties = build.output.properties
+
+      return properties.got_revision && properties.binary_sizes;
     });
   }
 
@@ -258,21 +292,23 @@ class BinarySizeView extends Polymer.Element {
     // the bucket/builder names, and also have a mutually matching got_revision.
     builderPairs.forEach((pairDefinition) => {
       const selectedTryBuilds = tryBuilds.filter((tryBuild) => (
-          tryBuild.bucket === pairDefinition.tryBucket &&
-          this._getBuilder(tryBuild) === pairDefinition.tryBuilder));
+          window.buildbucket.identicalBucket(tryBuild.builder,
+            window.buildbucket.convertLegacyBucket(pairDefinition.tryBucket)) &&
+          tryBuild.builder.builder === pairDefinition.tryBuilder));
 
       const selectedCiBuilds = ciBuilds.filter((ciBuild) => (
-          ciBuild.bucket === pairDefinition.ciBucket &&
-          this._getBuilder(ciBuild) === pairDefinition.ciBuilder));
+          window.buildbucket.identicalBucket(ciBuild.builder,
+            window.buildbucket.convertLegacyBucket(pairDefinition.ciBucket)) &&
+          ciBuild.builder.builder === pairDefinition.ciBuilder));
 
       selectedTryBuilds.forEach((tryBuild) => {
         selectedCiBuilds.forEach((ciBuild) => {
-          if (tryBuild.properties.got_revision !==
-              ciBuild.properties.got_revision) {
+          if (tryBuild.output.properties.got_revision !==
+              ciBuild.output.properties.got_revision) {
             return;
           }
-          const trySizes = tryBuild.properties.binary_sizes;
-          const ciSizes = ciBuild.properties.binary_sizes;
+          const trySizes = tryBuild.output.properties.binary_sizes;
+          const ciSizes = ciBuild.output.properties.binary_sizes;
 
           for (const binary in trySizes) {
             if (!ciSizes.hasOwnProperty(binary)) {
@@ -292,20 +328,6 @@ class BinarySizeView extends Polymer.Element {
       });
     });
     return results;
-  }
-
-  /**
-   * Extract the builder name from a build.
-   */
-  _getBuilder(build) {
-    const TAG_PREFIX = 'builder:';
-    for (let i = 0; i < build.tags.length; i++) {
-      const tag = build.tags[i];
-      if (tag.startsWith(TAG_PREFIX)) {
-        return tag.slice(TAG_PREFIX.length);
-      }
-    }
-    return build.properties.buildername;
   }
 
   /**
