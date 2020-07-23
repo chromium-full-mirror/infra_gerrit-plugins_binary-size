@@ -1,5 +1,5 @@
 load("//tools/bzl:plugin.bzl", "gerrit_plugin")
-load("@npm_bazel_rollup//:index.bzl", "rollup_bundle")
+load("@npm//@bazel/rollup:index.bzl", "rollup_bundle")
 load("//tools/bzl:js.bzl", "polygerrit_plugin")
 
 gerrit_plugin(
