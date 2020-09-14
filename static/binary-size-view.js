@@ -251,7 +251,7 @@ class BinarySizeView extends Polymer.Element {
                         response['error']);
           return [];
         }
-        if (!('builds' in response)) {
+        if (!('builds' in response['searchBuilds'])) {
           return [];
         }
         return response['searchBuilds']['builds'];
