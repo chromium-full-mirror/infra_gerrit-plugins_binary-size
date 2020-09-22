@@ -46,7 +46,12 @@ class GetConfig implements RestReadView<ProjectResource> {
     for (String tryBuilder : builderSections) {
       String ciBuilder = cfg.getString("builder", tryBuilder, "base");
       LOG.info("Found builder '{}' with base '{}'", tryBuilder, ciBuilder);
+      String ciBuilderRepo = cfg.getString("builder", tryBuilder, "baseRepo");
       BuilderPair pair = new BuilderPair();
+      if (ciBuilderRepo != null) {
+        LOG.info("on baseRepo '{}'", ciBuilderRepo);
+        pair.ciBuilderRepo = ciBuilderRepo;
+      }
       String[] tryParts = tryBuilder.split("/", 2);
       pair.tryBucket = tryParts[0];
       pair.tryBuilder = tryParts[1];
@@ -82,5 +87,8 @@ class GetConfig implements RestReadView<ProjectResource> {
 
     @SerializedName("ciBuilder")
     String ciBuilder;
+
+    @SerializedName("ciBuilderRepo")
+    String ciBuilderRepo;
   }
 }
