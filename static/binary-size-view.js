@@ -155,9 +155,16 @@ class BinarySizeView extends Polymer.Element {
       return null;
     }
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
-
+    let tryBuildToBuilderPair = new Map();
+    tryBuilds.forEach((build) => {
+      this._pluginConfig.builders.forEach((pair) => {
+        if (build.builder.builder == pair.tryBuilder) {
+          tryBuildToBuilderPair.set(build, pair);
+        }
+      });
+    });
     let ciBuilds = await this._getBuilds(
-        ciBuckets, [], this._revisionTags(tryBuilds));
+      ciBuckets, [], this._revisionTags(tryBuildToBuilderPair));
     if (ciBuilds == null) {
       return null;
     }
@@ -186,13 +193,12 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Return the Buildbucket tags corresponding to the base revision of each
    * of the provided builds.
-   * TODO(crbug.com/1095819): switch to outputGitilesCommit.
    */
-  _revisionTags(builds) {
+  _revisionTags(tryBuildToBuilderPair) {
     const tags = new Map();
-    builds.forEach((build) => {
+    tryBuildToBuilderPair.forEach((builderPair, build) => {
       const host = this._pluginConfig.gitHost;
-      const project = this.change.project;
+      const project = builderPair.ciBuilderRepo || this.change.project;
       const revision = build.output.properties.got_revision;
       const value = `commit/gitiles/${host}/${project}/+/${revision}`;
       tags.set(value, {
@@ -212,7 +218,7 @@ class BinarySizeView extends Polymer.Element {
       return [];
     }
     const bb = new window.buildbucket.BuildbucketV2Client(BUILDBUCKET_HOST);
-    const buildFields = 'builds.*.builder,builds.*.output.properties.fields.binarySizes,builds.*.output.properties.fields.gotRevision';
+    const buildFields = 'builds.*.builder,builds.*.id,builds.*.output.properties.fields.binarySizes,builds.*.output.properties.fields.gotRevision';
 
     try {
       const requests = [];

@@ -29,6 +29,9 @@ Also a short snippet below:
 
 [builder "luci.webrtc.try/linux_rel"]
     base = "luci.webrtc.ci/Linux64 Release"
+    # Optional, needed if the base builder is triggered from a different repo
+    # than the try builder. Assumed to be hosted on [host].git.
+    baseRepo = "foo"
 
 [builder "luci.webrtc.try/win_x64_clang_rel"]
     base = "luci.webrtc.ci/Win64 Release (Clang)"
@@ -75,6 +78,9 @@ Use the script `run-with-prod-data.sh` (based on `polygerrit-ui/run-server.sh`).
 You may change some paths by setting environment variables, for example:
 
 ```bash
+# Install dependencies:
+sudo apt-get install -y nodejs
+
 GERRIT_DIR="$HOME/gerrit" ./run-with-prod-data.sh
 ```
 
@@ -82,6 +88,7 @@ GERRIT_DIR="$HOME/gerrit" ./run-with-prod-data.sh
 
 ```bash
 # Install dependencies.
+sudo apt-get install -y npm
 npm install -g bower
 npm install -g web-component-tester
 cd test/
