@@ -13,8 +13,8 @@ Size before | Size after | Size difference (including %) | File | Builder
 ## Usage
 
 This plugin is configured via the `binary-size.config` file present in the
-repo's `refs/meta/config` ref, as well as the same file in all repositories
-in the repo's inheritance chain (up to and including All-Projects).
+repo's `refs/meta/config` ref, as well as the same file in all repositories in
+the repo's inheritance chain (up to and including All-Projects).
 
 See an example of binary-size.config:
 
@@ -85,6 +85,45 @@ GERRIT_DIR="$HOME/gerrit" ./run-with-prod-data.sh
 ```
 
 ### Testing
+
+#### Manual on live Gerrit instance
+
+You can test on a live Gerrit instance by replacing the plugin JavaScript using
+Gerrit FE Dev Helper.
+
+**Note**: this works only for frontend (JavaScript) changes. Not for changes to
+the backennd (Java) code.
+
+1.  Build the JavaScript bundle and serve it via HTTP.
+
+```bash
+cd <root of gerrit checkout>
+bazel build plugins/binary-size:all
+# Ensure the bundle was built
+BUNDLE_PATH=$(find bazel-out/ -name binary-size-bundle.js)
+echo ${BUNDLE_PATH}
+cd $(dirname ${BUNDLE_PATH})
+python3 -m http.server 8080
+```
+
+1.  Install the
+    [Gerrit FE Dev Helper](https://chrome.google.com/webstore/detail/gerrit-fe-dev-helper/jimgomcnodkialnpmienbomamgomglkd)
+    Chrome extension.
+
+2.  Navigate to a Gerrit page that you expect to show size diffs. E.g.
+    <https://webrtc-review.googlesource.com/c/src/+/188502>.
+
+3.  Configure the Gerrit FE Dev Helper to redirect to your local
+    binary-size-bundle.js. For example:
+
+`Target:
+https://webrtc-review.googlesource.com/plugins/binary-size/static/binary-size.js`,
+`Operator: redirect`, `Destination: http://localhost:8080/binary-size-bundle.js`
+
+1.  Click the Gerrit FE Dev Helper button to activate it. It should reload the
+    page.
+
+#### Automated
 
 ```bash
 # Install dependencies.
