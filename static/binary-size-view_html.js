@@ -15,36 +15,38 @@ export const binarySizeViewTemplate = Polymer.html`
       flex-wrap: wrap;
     }
     .header {
-      background-color: #fafafa;
-      border-bottom: 1px solid #ddd;
+      color: var(--primary-text-color);
+      background-color: var(--table-header-background-color);
       justify-content: space-between;
-      min-height: 3.2em;
-      padding: .5em var(--default-horizontal-margin, 1rem);
+      padding: var(--spacing-m) var(--spacing-l);
+      border-bottom: 1px solid var(--border-color);
     }
     .header .label {
-      font: inherit;
-      font-family: var(--font-family-bold);
-      font-size: 1.17em;
-      margin-right: 1em;
+      font-family: var(--header-font-family);
+      font-size: var(--font-size-h3);
+      font-weight: var(--font-weight-h3);
+      line-height: var(--line-height-h3);
+      margin: 0 var(--spacing-l) 0 0;
     }
     .header .update {
-      color: rgba(0, 0, 0, .7);
+      color: var(--secondary-text-color);
     }
     table {
       border-collapse: collapse;
     }
-    th, td {
+    th {
       padding: .2em .4em;
-      text-align: left;
+      text-align: center;
     }
     td {
-      border-top: 1px solid #ddd;
+      padding: .2em .4em;
+      border-top: 1px solid var(--border-color);
     }
     td.size {
       text-align: right;
     }
     a {
-      color: #1a4494;
+      color: var(--link-color);
       text-decoration: none;
     }
     a:hover {
