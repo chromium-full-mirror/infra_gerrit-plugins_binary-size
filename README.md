@@ -8,7 +8,31 @@ jobs for the same base revision, and gets the same property from them. It then
 displays the results in a table, with rows being the files (keys in
 `binary_sizes` dict), and the columns being:
 
-Size before | Size after | Size difference (including %) | File | Builder
+Size before | Size after | Size delta (including %) | Budget info | File | Builder
+
+This is based on JSON output of the form:
+
+{
+  "some binary name": BINARY_SIZE_IN_BYTES,
+  "some binary name.budget": BINARY_SIZE_BUDGET_IN_BYTES,
+  "some binary name.owner": OWNER_URL,
+}
+
+For example:
+
+{
+  "foo": 1024,
+  "foo.budget": 2048,
+  "foo.owner": "mailto:foo_owner@gmail.com"
+  "bar": 2048,
+}
+
+Note that including a *.budget item for any given binary is optional. If no
+budget items are provided, then the "Budget info" column will be omitted from the
+results table. In the event that a *.budget item is specified, an addition
+*.owner item can be used to provide a URL for context/ownership related to the
+pertinent budget item (in the UI, the budget value is clickable, taking the user
+to the provided URL).
 
 ## Usage
 
@@ -120,7 +144,17 @@ python3 -m http.server 8080
 https://webrtc-review.googlesource.com/plugins/binary-size/static/binary-size.js`,
 `Operator: redirect`, `Destination: http://localhost:8080/binary-size-bundle.js`
 
-1.  Click the Gerrit FE Dev Helper button to activate it. It should reload the
+Note it may also be necessary to redirect the CDN for the polygerrit_assets to
+reflect changes to static html etc in the bundled plugin. You can find the
+appropriate URL under the "Sources" section of Chrome's developer console.
+It will look something like this, but possibly with a different versioning
+number (e.g. 426.0):
+
+https://cdn.googlesource.com/polygerrit_assets/426.0/plugins/binary-size/static/binary-size.js
+
+This redirect should also go to http://localhost:8080/binary-size-bundle.js
+
+4.  Click the Gerrit FE Dev Helper button to activate it. It should reload the
     page.
 
 #### Automated

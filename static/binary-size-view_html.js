@@ -45,6 +45,12 @@ export const binarySizeViewTemplate = Polymer.html`
     td.size {
       text-align: right;
     }
+    td.surplus {
+      color: var(--positive-green-text-color);
+    }
+    td.deficit {
+      color: var(--negative-red-text-color);
+    }
     a {
       color: var(--link-color);
       text-decoration: none;
@@ -65,7 +71,10 @@ export const binarySizeViewTemplate = Polymer.html`
         <tr>
           <th>Size before</th>
           <th>Size after</th>
-          <th colspan="2">Size difference</th>
+          <th colspan="2">Size delta</th>
+          <template is="dom-if" if="[[_showBudgets]]">
+            <th colspan="2">Budget info</th>
+          </template>
           <th>File</th>
           <th>Builder</td>
         </tr>
@@ -83,6 +92,21 @@ export const binarySizeViewTemplate = Polymer.html`
             <td class="size">
               [[_percentSizeDelta(row.ciSize, row.trySize)]]
             </td>
+            <template is="dom-if" if="[[_showBudgets]]">
+              <td class="size" title="[[row.tryBudget]] B">
+                <a href="[[row.ownerUrl]]" target="blank">[[_humanByteSize(row.tryBudget)]]</a>
+              </td>
+              <template is="dom-if" if="[[_checkGreaterThan(row.tryBudget, row.trySize)]]">
+                <td class="size, surplus">
+                  [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
+                </td>
+              </template>
+              <template is="dom-if" if="[[_checkLessThanEqualTo(row.tryBudget, row.trySize)]]">
+                <td class="size, deficit">
+                  [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
+                </td>
+              </template>
+            </template>
             <td>[[row.binary]]</td>
             <td>[[row.builder]]</td>
           </tr>

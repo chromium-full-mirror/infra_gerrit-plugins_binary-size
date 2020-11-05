@@ -39,6 +39,10 @@ class BinarySizeView extends Polymer.Element {
         type: Boolean,
         value: false,
       },
+      _showBudgets: {
+        type: Boolean,
+        value: false,
+      },
       _updateIntervalMs: {
         type: Number,
         value: DEFAULT_UPDATE_INTERVAL_MS,
@@ -323,6 +327,9 @@ class BinarySizeView extends Polymer.Element {
             if (!ciSizes.hasOwnProperty(binary)) {
               continue;
             }
+            if (!!trySizes[binary + '.budget']) {
+              this._showBudgets = true
+            }
             results.push({
                 id: tryBuild.id,
                 builder: pairDefinition.tryBuilder,
@@ -331,6 +338,8 @@ class BinarySizeView extends Polymer.Element {
                 tryUrl: tryBuild.url,
                 ciSize: ciSizes[binary],
                 ciUrl: ciBuild.url,
+                tryBudget: trySizes[binary + '.budget'],
+                ownerUrl: trySizes[binary + '.owner'],
             });
           }
         });
@@ -479,8 +488,34 @@ class BinarySizeView extends Polymer.Element {
     return this._signFor(delta) + Math.abs(delta).toFixed(4) + '%';
   }
 
+  /**
+   * Convert a difference between a size and it's corresponding budget (in
+   * bytes) to a human readable string showing the space remaining or the
+   * deficit (in parenthesis).
+   */
+  _humanByteSizeRemainingBudget(budget, size) {
+    const delta = budget - size;
+    if (delta == 0) {
+      return '\u2014'; // EM DASH
+    }
+    if (delta > 0) {
+      return this._humanByteSize(Math.abs(delta));
+    } else {
+      // deficit denoted by parenthesis - e.g.: (VALUE)
+      return '\u0028' + this._humanByteSize(Math.abs(delta)) + '\u0029';
+    }
+  }
+
   _subtract(a, b) {
     return a - b;
+  }
+
+  _checkGreaterThan(a, b) {
+    return a > b;
+  }
+
+  _checkLessThanEqualTo(a, b) {
+    return a <= b;
   }
 }
 
