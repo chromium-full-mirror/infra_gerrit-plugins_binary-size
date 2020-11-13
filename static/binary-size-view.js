@@ -320,27 +320,33 @@ class BinarySizeView extends Polymer.Element {
               ciBuild.output.properties.got_revision) {
             return;
           }
-          const trySizes = tryBuild.output.properties.binary_sizes;
-          const ciSizes = ciBuild.output.properties.binary_sizes;
+          const trySizeInfoDict = tryBuild.output.properties.binary_sizes;
+          const ciSizeInfoDict = ciBuild.output.properties.binary_sizes;
 
-          for (const binary in trySizes) {
-            if (!ciSizes.hasOwnProperty(binary)) {
+          for (const item in trySizeInfoDict) {
+            if (!ciSizeInfoDict.hasOwnProperty(item)) {
               continue;
             }
-            if (!!trySizes[binary + '.budget']) {
+            if (!!trySizeInfoDict[item + '.budget']) {
               this._showBudgets = true
             }
-            results.push({
+            // Ensure that it's only the items representing the actual
+            // 'binary' that get returned in the result set - marker entries
+            // such as budget & owner are included in the record as associated
+            // properties and should not create distinct records themselves.
+            if (!item.endsWith(".budget") && !item.endsWith(".owner")) {
+              results.push({
                 id: tryBuild.id,
                 builder: pairDefinition.tryBuilder,
-                binary: binary,
-                trySize: trySizes[binary],
+                binary: item,
+                trySize: trySizeInfoDict[item],
                 tryUrl: tryBuild.url,
-                ciSize: ciSizes[binary],
+                ciSize: ciSizeInfoDict[item],
                 ciUrl: ciBuild.url,
-                tryBudget: trySizes[binary + '.budget'],
-                ownerUrl: trySizes[binary + '.owner'],
-            });
+                tryBudget: trySizeInfoDict[item + '.budget'],
+                ownerUrl: trySizeInfoDict[item + '.owner'],
+              });
+            }
           }
         });
       });
