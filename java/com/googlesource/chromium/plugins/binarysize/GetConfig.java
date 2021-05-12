@@ -53,9 +53,27 @@ class GetConfig implements RestReadView<ProjectResource> {
         pair.ciBuilderRepo = ciBuilderRepo;
       }
       String[] tryParts = tryBuilder.split("/", 2);
+      if (tryParts.length != 2) {
+        return Response.withStatusCode(
+            409,
+            "Invalid try builder config for "
+                + project.getName()
+                + ". "
+                + "Expected format is bucket/builder, got: "
+                + tryBuilder);
+      }
       pair.tryBucket = tryParts[0];
       pair.tryBuilder = tryParts[1];
       String[] ciParts = ciBuilder.split("/", 2);
+      if (ciParts.length != 2) {
+        return Response.withStatusCode(
+            409,
+            "Invalid CI builder config for "
+                + project.getName()
+                + ". "
+                + "Expected format is bucket/builder, got: "
+                + ciBuilder);
+      }
       pair.ciBucket = ciParts[0];
       pair.ciBuilder = ciParts[1];
       result.builders.add(pair);
