@@ -1,0 +1,20 @@
+{
+  "name": "binary-size-plugin",
+  "description": "Binary Size plugin",
+  "browser": true,
+  "scripts": {
+    "test": "polymer serve",
+    "wct-test": "npm i && npx wct"
+  },
+  "devDependencies": {
+    "@polymer/iron-test-helpers": "^3.0.1",
+    "@polymer/polymer": "^3.4.1",
+    "@webcomponents/webcomponentsjs": "^2.5.0",
+    "buildbucket": "git+https://chromium.googlesource.com/infra/gerrit-plugins/buildbucket.git",
+    "polymer-bridges": "git+https://gerrit.googlesource.com/polymer-bridges.git",
+    "polymer-cli": "^1.9.11",
+    "wct-browser-legacy": "^1.0.2",
+    "web-component-tester": "^6.9.2"
+  },
+  "license": "BSD-3-Clause"
+}

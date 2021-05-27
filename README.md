@@ -160,16 +160,7 @@ This redirect should also go to http://localhost:8080/binary-size-bundle.js
 #### Automated
 
 ```bash
-# Install dependencies.
-sudo apt-get install -y npm
-npm install -g bower
-npm install -g web-component-tester
-cd test/
-bower install
-
-# Run the tests from the directory root.
-cd ../
-wct
+npm run wct-test
 ```
 
 Note: Testing is disabled for Safari due to

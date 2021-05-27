@@ -1,7 +1,16 @@
 {
   "plugins": {
     "local": {
-      "browsers": ["chrome", "firefox"]
+      "browsers": ["chrome"],
+      "browserOptions": {
+        "chrome": [
+          "headless",
+          "disable-gpu"
+        ]
+      }
     }
-  }
+  },
+  "npm": true,
+  "moduleResolution": "node",
+  "wctPackageName": "wct-browser-legacy"
 }
