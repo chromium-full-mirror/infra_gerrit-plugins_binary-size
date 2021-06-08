@@ -123,12 +123,11 @@ found in the LICENSE file.
       assert.deepEqual(params.getAll('bucket'), ['some.bucket', 'a.b.c']);
     });
 
-    test.skip('_selectRelevantBuilds', () => {
+    test('_selectRelevantBuilds', () => {
       const builds = [
-          {'result_details_json':
-              '{"properties": {"got_revision": "abc", "binary_sizes": {}}}'},
-          {'result_details_json': '{"properties": {}}'},
-          {'result_details_json': 'in{valid'},
+          {output: {properties: {got_revision: 'abc', binary_sizes: {}}}},
+          {output: {properties: {got_revision: 'abc'}}},
+          {output: {}},
           {}];
       assert.deepEqual(element._selectRelevantBuilds(builds), [builds[0]]);
     });
@@ -166,26 +165,34 @@ found in the LICENSE file.
     });
 
     const BUILDERS = [{
-        'tryBucket': 'bucket.try', 'tryBuilder': 'builder1',
-        'ciBucket': 'bucket.ci', 'ciBuilder': 'Builder 1',
+        'tryBucket': 'luci.project.try', 'tryBuilder': 'builder1',
+        'ciBucket': 'luci.project.ci', 'ciBuilder': 'Builder 1',
     }, {
-        'tryBucket': 'bucket.try', 'tryBuilder': 'builder2',
-        'ciBucket': 'bucket.ci', 'ciBuilder': 'Builder 2',
+        'tryBucket': 'luci.project.try', 'tryBuilder': 'builder2',
+        'ciBucket': 'luci.project.ci', 'ciBuilder': 'Builder 2',
     }, {
-        'tryBucket': 'other.try', 'tryBuilder': 'builder1',
-        'ciBucket': 'other.ci', 'ciBuilder': 'Builder 1',
+        'tryBucket': 'luci.other.try', 'tryBuilder': 'builder1',
+        'ciBucket': 'luci.other.ci', 'ciBuilder': 'Builder 1',
     }];
     Object.freeze(BUILDERS);
 
-    test.skip('_binarySizeInfo basic', () => {
+    test('_binarySizeInfo basic', () => {
       assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 1}}}},
       ], [
-          {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
            id: '8', url: 'http://example.org/Builder%201/8',
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1338}}},
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'a.owner': 'owner', 'a.budget': 1}}}},
       ]), [{
           id: '7',
           builder: 'builder1',
@@ -194,44 +201,89 @@ found in the LICENSE file.
           tryUrl: 'http://example.org/builder1/7',
           ciSize: 1338,
           ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: 1,
+          ownerUrl: 'owner',
       }]);
     });
 
-    test.skip('_binarySizeInfo no match on bucket', () => {
+    test('_binarySizeInfo no match on bucket', () => {
       assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 1}}}},
       ], [
-          {bucket: 'other.ci', tags: ['builder:Builder 1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1338}}},
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'other'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'a.owner': 'owner', 'a.budget': 1}}}},
       ]), []);
     });
 
-    test.skip('_binarySizeInfo no match on binary', () => {
+    test('_binarySizeInfo no match on binary', () => {
       assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337}}},
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 1}}}},
       ], [
-          {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'b': 1338}}},
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'b': 1338, 'b.owner': 'owner', 'b.budget': 1}}}},
       ]), []);
     });
 
-    test.skip('_binarySizeInfo multiple try builds', () => {
+      test('_binarySizeInfo multiple try builds', () => {
       const result = element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1337,
-                                                                 'b': 2222}}},
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
-           properties: {got_revision: 'da39a3ee', binary_sizes: {'a': 1111}}},
-          {bucket: 'bucket.try', tags: ['builder:builder1'],
-           properties: {got_revision: 'da39a3ee', binary_sizes: {'a': 1110}}},
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'b': 2222}}}},
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'da39a3ee', binary_sizes: {
+                       'a': 1111}}}},
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'da39a3ee', binary_sizes: {
+                       'a': 1110}}}},
       ], [
-          {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
-           properties: {got_revision: 'deadbeef', binary_sizes: {'a': 1338,
-                                                                 'b': 2223}}},
-          {bucket: 'bucket.ci', tags: ['builder:Builder 1'],
-           properties: {got_revision: 'da39a3ee', binary_sizes: {'a': 1112}}},
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'b': 2223}}}},
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'da39a3ee', binary_sizes: {
+                       'a': 1112}}}},
       ]);
       assert.equal(result.length, 4);
       assert.equal(result[0].builder, 'builder1');

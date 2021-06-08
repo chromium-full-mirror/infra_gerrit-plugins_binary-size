@@ -278,8 +278,7 @@ class BinarySizeView extends Polymer.Element {
 
   /**
    * Filter out builds that don't have properties needed to display binary size
-   * information. This also mutates the builds to populate properties based on
-   * result_details_json.
+   * information.
    */
   _selectRelevantBuilds(builds) {
     return builds.filter((build) => {
