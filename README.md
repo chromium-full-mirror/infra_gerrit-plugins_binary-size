@@ -72,13 +72,17 @@ and it is up to you to implement in your recipes. It needs to be a dict like
 `{"some_file.so": 123456, ...}`. The values of the dict are treated as sizes in
 bytes.
 
+Builders also need to set the `got_revision` property. This is the commit hash
+on top of which the Gerrit patchset is applied, and is used to look up previous
+data for comparison.
+
 All changes to `binary-size.config` files are instantly reflected. There is no
 caching period or need to restart the server.
 
 ### Dependencies
 
 This plugin **requires** the [buildbucket][] plugin in order to search builds.
-Ensure that they are both installed, or prepare to see errors in the browser's
+Ensure that it is also installed, or prepare to see errors in the browser's
 console.
 
 ## Development
