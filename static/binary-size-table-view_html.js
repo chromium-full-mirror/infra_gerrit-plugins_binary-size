@@ -12,6 +12,8 @@ export const binarySizeTableViewTemplate = Polymer.html`
       text-align: center;
     }
     td {
+      white-space: normal;
+      word-break: break-word;
       padding: .2em .4em;
       border-top: 1px solid var(--border-color);
     }

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {binarySizeViewTemplate} from './binary-size-view_html.js';
+import {installChecksResult, DATA_SYMBOL} from './checks-result.js';
 import './binary-size-table-view.js';
 
 const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
@@ -35,6 +36,10 @@ class BinarySizeView extends Polymer.Element {
       _binarySizeInfo: {
         type: Array,
         value() { return []; },
+      },
+      _cachedBuilds: {
+        type: Array,
+        value() { return [[], []]; },
       },
       _statusString: String,
       _needsUpdate: {
@@ -96,6 +101,21 @@ class BinarySizeView extends Polymer.Element {
       return;
     }
 
+    if (!window.buildbucket) {
+      console.error('The "binary-size" plugin requires the "buildbucket"' +
+                    ' plugin for searching builds. Please activate both.');
+      return;
+    }
+
+    const {CacheObject, CHECKS_OPT_CACHE_KEY} = window.buildbucket;
+    const optCache = new CacheObject(CHECKS_OPT_CACHE_KEY);
+    if (optCache.read().optedIn) {
+      this.plugin.checks().register({
+        fetch: (changeData) => this.fetchChecks(changeData),
+      });
+      this.plugin.hook('check-result-expanded').onAttached(installChecksResult);
+    }
+
     await this._refresh();
   }
 
@@ -122,16 +142,15 @@ class BinarySizeView extends Polymer.Element {
     if (!this._pluginConfig) {
       return;
     }
-    if (!window.buildbucket) {
-      console.error('The "binary-size" plugin requires the "buildbucket"' +
-                    ' plugin for searching builds. Please activate both.');
-    }
 
-    const newBinarySizeInfo = await this._tryGetNewBinarySizeInfo();
+    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(true);
+    const newBinarySizeInfo = this._collateBinarySizeInfoFromBuildPairs(
+        this._pluginConfig.builders, tryBuilds, ciBuilds);
     if (newBinarySizeInfo != null) {
       this._binarySizeInfo = this._sortUniqueInfoRows(newBinarySizeInfo);
       this._statusString = this._getStatusString(this._validPatchNums);
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+      this.plugin.checks().announceUpdate();
     } else {
       this._updateIntervalMs = Math.min(
           MAX_UPDATE_INTERVAL_MS,
@@ -144,10 +163,87 @@ class BinarySizeView extends Polymer.Element {
   }
 
   /**
-   * Fetch builds from Buildbucket and return information about binary size, or
-   * null in case of failure.
+   * Returns a CheckRun and CheckResult which contain binary size information.
+   *
+   * For more information on the Checks API:
+   *   https://gerrit.googlesource.com/gerrit/+/refs/heads/master/polygerrit-ui/app/api/checks.ts
    */
-  async _tryGetNewBinarySizeInfo() {
+  async fetchChecks(changeData) {
+    // If there is no binary size info yet, return no runs or results.
+    if (!this._binarySizeInfo?.length) {
+      return {responseCode: 'OK'};
+    }
+
+    const runId = `//${BUILDBUCKET_HOST}/binary-size-plugin`;
+    const builds = (await this._tryGetNewBinarySizeBuilds(false)).flat();
+    return {
+      responseCode: 'OK',
+      runs: [{
+        change: changeData.changeNumber,
+        patchset: changeData.patchsetNumber,
+        attempt: this.getCheckRunAttempt(builds),
+        externalId: runId,
+        checkName: 'Binary Size',
+        checkDescription:
+            'This run shows how your change and patchset affect binary sizes',
+        checkLink: 'https://chromium.googlesource.com/' +
+            'infra/gerrit-plugins/binary-size/+/HEAD/README.md',
+        status: 'COMPLETED',
+        results: [{
+          externalId: `${runId}/result`,
+          category: this.getCheckResultCategory(builds),
+          summary: 'Binary Size Changes',
+          message: 'Expand to view the changes in binary sizes.',
+        }],
+        [DATA_SYMBOL]: {
+          binarySizeInfo: this._binarySizeInfo,
+          showBudgets: this._showBudgets,
+        },
+      }],
+    };
+  }
+
+  /**
+   * Returns the CheckResult category corresponding to builds.
+   */
+  getCheckResultCategory(builds) {
+    let underBudget = true;
+    for (const row of this._binarySizeInfo) {
+      if (row.tryBudget != null && row.trySize > row.tryBudget) {
+        underBudget = false;
+        break;
+      }
+    }
+
+    if (underBudget) {
+      return 'INFO';
+    }
+    if (builds.every(build => build.status === 'SUCCESS')) {
+      return 'WARNING';
+    }
+    return 'ERROR';
+  }
+
+  /**
+   * Returns the CheckRun attempt number corresponding to builds.
+   */
+  getCheckRunAttempt(builds) {
+    const buildCount = {};
+    builds.forEach(build => {
+      const name = build.builder.builder;
+      buildCount[name] = name in buildCount ? buildCount[name] + 1 : 1;
+    });
+    return Math.max(...Object.values(buildCount));
+  }
+
+  /**
+   * Return builds from Buildbucket that contain information about binary size.
+   */
+  async _tryGetNewBinarySizeBuilds(shouldFetch) {
+    if (!shouldFetch) {
+      return this._cachedBuilds;
+    }
+
     const tryBuckets = new Set();
     const ciBuckets = new Set();
     this._pluginConfig.builders.forEach((pair) => {
@@ -157,9 +253,6 @@ class BinarySizeView extends Polymer.Element {
 
     let tryBuilds = await this._getBuilds(
         tryBuckets, this._gerritChanges(this._validPatchNums), []);
-    if (tryBuilds == null) {
-      return null;
-    }
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
     let tryBuildToBuilderPair = new Map();
     tryBuilds.forEach((build) => {
@@ -171,13 +264,10 @@ class BinarySizeView extends Polymer.Element {
     });
     let ciBuilds = await this._getBuilds(
       ciBuckets, [], this._revisionTags(tryBuildToBuilderPair));
-    if (ciBuilds == null) {
-      return null;
-    }
     ciBuilds = this._selectRelevantBuilds(ciBuilds);
 
-    return this._collateBinarySizeInfoFromBuildPairs(
-        this._pluginConfig.builders, tryBuilds, ciBuilds);
+    this._cachedBuilds = [tryBuilds, ciBuilds];
+    return [tryBuilds, ciBuilds];
   }
 
   /**
@@ -227,6 +317,7 @@ class BinarySizeView extends Polymer.Element {
     const fields = [
       'builder',
       'id',
+      'status',
       'output.properties.fields.binarySizes',
       'output.properties.fields.gotRevision',
     ].map(f => `builds.*.${f}`).join(',');
@@ -279,7 +370,7 @@ class BinarySizeView extends Polymer.Element {
       return Array.prototype.concat.apply([], builds);
     } catch (err) {
       console.error('Buildbucket search failed', err);
-      return null;
+      return [];
     }
   }
 

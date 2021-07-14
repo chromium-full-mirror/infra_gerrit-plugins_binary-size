@@ -313,5 +313,66 @@ found in the LICENSE file.
 
       assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
     });
+
+    test('getCheckRunAttempt', () => {
+      assert.deepEqual(element.getCheckRunAttempt([
+        {builder: {builder: 'a'}},
+      ]), 1);
+      assert.deepEqual(element.getCheckRunAttempt([
+        {builder: {builder: 'a'}},
+        {builder: {builder: 'b'}},
+      ]), 1);
+      assert.deepEqual(element.getCheckRunAttempt([
+        {builder: {builder: 'a'}},
+        {builder: {builder: 'a'}},
+        {builder: {builder: 'b'}},
+      ]), 2);
+      assert.deepEqual(element.getCheckRunAttempt([
+        {builder: {builder: 'a'}},
+        {builder: {builder: 'a'}},
+        {builder: {builder: 'b'}},
+        {builder: {builder: 'b'}},
+        {builder: {builder: 'b'}},
+      ]), 3);
+    });
+
+    test('getCheckResultCategory', () => {
+      // If no budgets are defined, category should be INFO.
+      element._binarySizeInfo = [
+        {tryBudget: undefined, trySize: 10},
+        {tryBudget: undefined, trySize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ]), 'INFO');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'FAILURE'},
+      ]), 'INFO');
+
+      // If all sizes <= budget, category should be INFO.
+      element._binarySizeInfo = [
+        {tryBudget: 11, trySize: 10},
+        {tryBudget: 10, trySize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ]), 'INFO');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'FAILURE'},
+      ]), 'INFO');
+
+      // If at least one size > budget, category should be based on builds.
+      element._binarySizeInfo = [
+        {tryBudget: 5, trySize: 10},
+        {tryBudget: 10, trySize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ]), 'WARNING');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+        {status: 'FAILURE'},
+      ]), 'ERROR');
+    });
   });
 </script>

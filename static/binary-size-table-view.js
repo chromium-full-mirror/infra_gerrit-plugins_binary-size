@@ -4,7 +4,7 @@
 
 import {binarySizeTableViewTemplate} from './binary-size-table-view_html.js';
 
-class BinarySizeTableView extends Polymer.Element {
+export class BinarySizeTableView extends Polymer.Element {
   static get template() {
     return binarySizeTableViewTemplate;
   }
@@ -24,6 +24,12 @@ class BinarySizeTableView extends Polymer.Element {
         value: false,
       },
     };
+  }
+
+  constructor(binarySizeInfo, showBudgets) {
+    super();
+    this.binarySizeInfo = binarySizeInfo;
+    this.showBudgets = showBudgets;
   }
 
   /**
