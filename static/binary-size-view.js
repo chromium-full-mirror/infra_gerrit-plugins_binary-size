@@ -224,7 +224,12 @@ class BinarySizeView extends Polymer.Element {
       return [];
     }
     const bb = new window.buildbucket.BuildbucketV2Client(BUILDBUCKET_HOST);
-    const buildFields = 'builds.*.builder,builds.*.id,builds.*.output.properties.fields.binarySizes,builds.*.output.properties.fields.gotRevision';
+    const fields = [
+      'builder',
+      'id',
+      'output.properties.fields.binarySizes',
+      'output.properties.fields.gotRevision',
+    ].map(f => `builds.*.${f}`).join(',');
 
     try {
       const requests = [];
@@ -237,7 +242,7 @@ class BinarySizeView extends Polymer.Element {
                 tags: [tag],
                 includeExperimental: true,
               },
-              fields: buildFields,
+              fields,
               pageSize: 500,
             }
           });
@@ -250,14 +255,14 @@ class BinarySizeView extends Polymer.Element {
                 gerritChanges: [gerritChange],
                 includeExperimental: true,
               },
-              fields: buildFields,
+              fields,
               pageSize: 500,
             }
           });
         });
       });
       const res = await bb.batch({requests: requests});
-      const builds = res['responses'].map((response) => {
+      const builds = (res['responses'] || []).map((response) => {
         if ('error' in response) {
           console.error('Buildbucket response contains error',
                         response['error']);

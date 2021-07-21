@@ -76,6 +76,16 @@ found in the LICENSE file.
       sandbox.restore();
     });
 
+    test('_getBuilds empty batch response', async () => {
+      sandbox.stub(window.buildbucket.BuildbucketV2Client.prototype, 'batch')
+          .returns(Promise.resolve({}));
+
+      assert.deepEqual(
+          await element._getBuilds(['some.bucket', 'a.b.c'],
+                                   ['buildset:foo/bar', 'baz'], []),
+          []);
+    });
+
     test.skip('_getBuilds', async () => {
       const searchBuilds = sandbox.stub(
           window.buildbucket.BuildbucketV1Client.prototype, 'searchBuilds');
