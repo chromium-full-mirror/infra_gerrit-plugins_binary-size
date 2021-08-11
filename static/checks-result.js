@@ -16,6 +16,6 @@ export async function installChecksResult(element) {
     host.removeChild(messageElement);
   }
 
-  const {binarySizeInfo, showBudgets} = element.run[DATA_SYMBOL];
-  element.appendChild(new BinarySizeTableView(binarySizeInfo, showBudgets));
+  element.appendChild(
+      new BinarySizeTableView(element.run[DATA_SYMBOL].binarySizeInfo));
 }

@@ -155,7 +155,7 @@ found in the LICENSE file.
     Object.freeze(BUILDERS);
 
     test('_binarySizeInfo basic', () => {
-      assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
           {builder: {builder: "builder1", project: 'project', bucket: 'try'},
            tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
@@ -171,7 +171,7 @@ found in the LICENSE file.
                properties: {
                    got_revision: 'deadbeef', binary_sizes: {
                        'a': 1338, 'a.owner': 'owner', 'a.budget': 1}}}},
-      ]), [{
+      ]).rows, [{
           id: '7',
           builder: 'builder1',
           binary: 'a',
@@ -185,7 +185,7 @@ found in the LICENSE file.
     });
 
     test('_binarySizeInfo no match on bucket', () => {
-      assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
           {builder: {builder: "builder1", project: 'project', bucket: 'try'},
            tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
@@ -201,11 +201,11 @@ found in the LICENSE file.
                properties: {
                    got_revision: 'deadbeef', binary_sizes: {
                        'a': 1338, 'a.owner': 'owner', 'a.budget': 1}}}},
-      ]), []);
+      ]).rows, []);
     });
 
     test('_binarySizeInfo no match on binary', () => {
-      assert.deepEqual(element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
           {builder: {builder: "builder1", project: 'project', bucket: 'try'},
            tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
@@ -221,11 +221,11 @@ found in the LICENSE file.
                properties: {
                    got_revision: 'deadbeef', binary_sizes: {
                        'b': 1338, 'b.owner': 'owner', 'b.budget': 1}}}},
-      ]), []);
+      ]).rows, []);
     });
 
       test('_binarySizeInfo multiple try builds', () => {
-      const result = element._collateBinarySizeInfoFromBuildPairs(BUILDERS, [
+      const result = element._processBinarySizeInfo(BUILDERS, [
           {builder: {builder: "builder1", project: 'project', bucket: 'try'},
            tags: ['builder:builder1'],
            id: '7', url: 'http://example.org/builder1/7',
@@ -262,20 +262,14 @@ found in the LICENSE file.
                properties: {
                    got_revision: 'da39a3ee', binary_sizes: {
                        'a': 1112}}}},
-      ]);
-      assert.equal(result.length, 4);
+      ]).rows;
+      assert.equal(result.length, 2);
       assert.equal(result[0].builder, 'builder1');
       assert.equal(result[0].binary, 'a');
       assert.equal(result[0].ciSize, 1338);
       assert.equal(result[1].builder, 'builder1');
       assert.equal(result[1].binary, 'b');
       assert.equal(result[1].ciSize, 2223);
-      assert.equal(result[2].builder, 'builder1');
-      assert.equal(result[2].binary, 'a');
-      assert.equal(result[2].trySize, 1111);
-      assert.equal(result[3].builder, 'builder1');
-      assert.equal(result[3].binary, 'a');
-      assert.equal(result[3].trySize, 1110);
     });
 
     test.skip('exponential backoff', async () => {
@@ -338,41 +332,41 @@ found in the LICENSE file.
 
     test('getCheckResultCategory', () => {
       // If no budgets are defined, category should be INFO.
-      element._binarySizeInfo = [
+      let binarySizeRows = [
         {tryBudget: undefined, trySize: 10},
         {tryBudget: undefined, trySize: 10},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
-      ]), 'INFO');
+      ], binarySizeRows), 'INFO');
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'FAILURE'},
-      ]), 'INFO');
+      ], binarySizeRows), 'INFO');
 
       // If all sizes <= budget, category should be INFO.
-      element._binarySizeInfo = [
+      binarySizeRows = [
         {tryBudget: 11, trySize: 10},
         {tryBudget: 10, trySize: 10},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
-      ]), 'INFO');
+      ], binarySizeRows), 'INFO');
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'FAILURE'},
-      ]), 'INFO');
+      ], binarySizeRows), 'INFO');
 
       // If at least one size > budget, category should be based on builds.
-      element._binarySizeInfo = [
+      binarySizeRows = [
         {tryBudget: 5, trySize: 10},
         {tryBudget: 10, trySize: 10},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
-      ]), 'WARNING');
+      ], binarySizeRows), 'WARNING');
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
         {status: 'FAILURE'},
-      ]), 'ERROR');
+      ], binarySizeRows), 'ERROR');
     });
   });
 </script>

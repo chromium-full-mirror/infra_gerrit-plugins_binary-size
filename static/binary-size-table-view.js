@@ -15,21 +15,13 @@ export class BinarySizeTableView extends Polymer.Element {
 
   static get properties() {
     return {
-      binarySizeInfo: {
-        type: Array,
-        value() { return []; },
-      },
-      showBudgets: {
-        type: Boolean,
-        value: false,
-      },
+      binarySizeInfo: Object,
     };
   }
 
-  constructor(binarySizeInfo, showBudgets) {
+  constructor(binarySizeInfo) {
     super();
     this.binarySizeInfo = binarySizeInfo;
-    this.showBudgets = showBudgets;
   }
 
   /**

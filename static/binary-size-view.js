@@ -33,20 +33,13 @@ class BinarySizeView extends Polymer.Element {
         observer: '_refresh',
       },
       _pluginConfig: Object,
-      _binarySizeInfo: {
-        type: Array,
-        value() { return []; },
-      },
+      _binarySizeInfo: Object,
       _cachedBuilds: {
         type: Array,
         value() { return [[], []]; },
       },
       _statusString: String,
       _needsUpdate: {
-        type: Boolean,
-        value: false,
-      },
-      _showBudgets: {
         type: Boolean,
         value: false,
       },
@@ -143,11 +136,13 @@ class BinarySizeView extends Polymer.Element {
       return;
     }
 
-    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(true);
-    const newBinarySizeInfo = this._collateBinarySizeInfoFromBuildPairs(
+    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
+        this._validPatchNums);
+    const newBinarySizeInfo = this._processBinarySizeInfo(
         this._pluginConfig.builders, tryBuilds, ciBuilds);
-    if (newBinarySizeInfo != null) {
-      this._binarySizeInfo = this._sortUniqueInfoRows(newBinarySizeInfo);
+
+    if (newBinarySizeInfo?.rows?.length) {
+      this._binarySizeInfo = newBinarySizeInfo;
       this._statusString = this._getStatusString(this._validPatchNums);
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       this.plugin.checks().announceUpdate();
@@ -169,19 +164,37 @@ class BinarySizeView extends Polymer.Element {
    *   https://gerrit.googlesource.com/gerrit/+/refs/heads/master/polygerrit-ui/app/api/checks.ts
    */
   async fetchChecks(changeData) {
+    const {changeNumber, patchsetNumber} = changeData;
+    let binarySizeInfo;
+
+    // Gerrit's "Files" and "Checks" tab have two different patchset selectors.
+    // The patchset in "Files" is revision._number while in "Checks", is
+    // changeData.patchsetNumber.
+    if (patchsetNumber === this.revision._number) {
+      binarySizeInfo = this._binarySizeInfo;
+    } else {
+      // If the patchsets aren't equal, fetch the correct builds.
+      // TODO(gavinmak): Clean up code and dedupe from _refresh().
+      const patchsets = this._computeValidPatchNums(
+          this.change, patchsetNumber);
+      const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
+          patchsets);
+      binarySizeInfo = this._processBinarySizeInfo(
+          this._pluginConfig.builders, tryBuilds, ciBuilds);
+    }
+
     // If there is no binary size info yet, return no runs or results.
-    if (!this._binarySizeInfo?.length) {
+    if (!binarySizeInfo?.rows?.length) {
       return {responseCode: 'OK'};
     }
 
     const runId = `//${BUILDBUCKET_HOST}/binary-size-plugin`;
-    const builds = (await this._tryGetNewBinarySizeBuilds(false)).flat();
     return {
       responseCode: 'OK',
       runs: [{
-        change: changeData.changeNumber,
-        patchset: changeData.patchsetNumber,
-        attempt: this.getCheckRunAttempt(builds),
+        change: changeNumber,
+        patchset: patchsetNumber,
+        attempt: binarySizeInfo.checkRunAttempt,
         externalId: runId,
         checkName: 'Binary Size',
         checkDescription:
@@ -191,14 +204,11 @@ class BinarySizeView extends Polymer.Element {
         status: 'COMPLETED',
         results: [{
           externalId: `${runId}/result`,
-          category: this.getCheckResultCategory(builds),
+          category: binarySizeInfo.checkResultCategory,
           summary: 'Binary Size Changes',
           message: 'Expand to view the changes in binary sizes.',
         }],
-        [DATA_SYMBOL]: {
-          binarySizeInfo: this._binarySizeInfo,
-          showBudgets: this._showBudgets,
-        },
+        [DATA_SYMBOL]: {binarySizeInfo},
       }],
     };
   }
@@ -206,9 +216,9 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Returns the CheckResult category corresponding to builds.
    */
-  getCheckResultCategory(builds) {
+  getCheckResultCategory(builds, binarySizeRows) {
     let underBudget = true;
-    for (const row of this._binarySizeInfo) {
+    for (const row of binarySizeRows) {
       if (row.tryBudget != null && row.trySize > row.tryBudget) {
         underBudget = false;
         break;
@@ -239,11 +249,7 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Return builds from Buildbucket that contain information about binary size.
    */
-  async _tryGetNewBinarySizeBuilds(shouldFetch) {
-    if (!shouldFetch) {
-      return this._cachedBuilds;
-    }
-
+  async _tryGetNewBinarySizeBuilds(patchsets) {
     const tryBuckets = new Set();
     const ciBuckets = new Set();
     this._pluginConfig.builders.forEach((pair) => {
@@ -252,7 +258,7 @@ class BinarySizeView extends Polymer.Element {
     });
 
     let tryBuilds = await this._getBuilds(
-        tryBuckets, this._gerritChanges(this._validPatchNums), []);
+        tryBuckets, this._gerritChanges(patchsets), []);
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
     let tryBuildToBuilderPair = new Map();
     tryBuilds.forEach((build) => {
@@ -266,7 +272,6 @@ class BinarySizeView extends Polymer.Element {
       ciBuckets, [], this._revisionTags(tryBuildToBuilderPair));
     ciBuilds = this._selectRelevantBuilds(ciBuilds);
 
-    this._cachedBuilds = [tryBuilds, ciBuilds];
     return [tryBuilds, ciBuilds];
   }
 
@@ -395,8 +400,9 @@ class BinarySizeView extends Polymer.Element {
    * used as a baseline for the calculation of binary size difference, typically
    * CI builds with base revisions that match tryBuilds.
    */
-  _collateBinarySizeInfoFromBuildPairs(builderPairs, tryBuilds, ciBuilds) {
+  _processBinarySizeInfo(builderPairs, tryBuilds, ciBuilds) {
     const results = [];
+    let showBudgets = false;
 
     // For each definition of equivalent builder pairs, find builds that match
     // the bucket/builder names, and also have a mutually matching got_revision.
@@ -425,7 +431,7 @@ class BinarySizeView extends Polymer.Element {
               continue;
             }
             if (!!trySizeInfoDict[item + '.budget']) {
-              this._showBudgets = true
+              showBudgets = true
             }
             // Ensure that it's only the items representing the actual
             // 'binary' that get returned in the result set - marker entries
@@ -448,7 +454,15 @@ class BinarySizeView extends Polymer.Element {
         });
       });
     });
-    return results;
+
+    const rows = this._sortUniqueInfoRows(results);
+    const allBuilds = [...tryBuilds, ...ciBuilds];
+    return {
+      rows,
+      showBudgets,
+      checkRunAttempt: this.getCheckRunAttempt(allBuilds),
+      checkResultCategory: this.getCheckResultCategory(allBuilds, rows),
+    };
   }
 
   /**

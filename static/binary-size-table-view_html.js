@@ -39,13 +39,13 @@ export const binarySizeTableViewTemplate = Polymer.html`
       <th>Size before</th>
       <th>Size after</th>
       <th colspan="2">Size delta</th>
-      <template is="dom-if" if="[[showBudgets]]">
+      <template is="dom-if" if="[[binarySizeInfo.showBudgets]]">
         <th colspan="2">Budget info</th>
       </template>
       <th>File</th>
       <th>Builder</td>
     </tr>
-    <template is="dom-repeat" items="[[binarySizeInfo]]" as="row">
+    <template is="dom-repeat" items="[[binarySizeInfo.rows]]" as="row">
       <tr>
         <td class="size" title="[[row.ciSize]] B">
           <a href="[[row.ciUrl]]" target="blank">[[_humanByteSize(row.ciSize)]]</a>
@@ -59,7 +59,7 @@ export const binarySizeTableViewTemplate = Polymer.html`
         <td class="size">
           [[_percentSizeDelta(row.ciSize, row.trySize)]]
         </td>
-        <template is="dom-if" if="[[showBudgets]]">
+        <template is="dom-if" if="[[binarySizeInfo.showBudgets]]">
           <td class="size" title="[[row.tryBudget]] B">
             <a href="[[row.ownerUrl]]" target="blank">[[_humanByteSize(row.tryBudget)]]</a>
           </td>

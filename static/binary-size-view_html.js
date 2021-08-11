@@ -32,7 +32,7 @@ export const binarySizeViewTemplate = Polymer.html`
       color: var(--secondary-text-color);
     }
   </style>
-  <template is="dom-if" if="[[_binarySizeInfo.length]]">
+  <template is="dom-if" if="[[_binarySizeInfo.rows.length]]">
     <div class="header container">
       <div class="container">
         <h3 class="label">Binary size changes</h3>
@@ -41,8 +41,7 @@ export const binarySizeViewTemplate = Polymer.html`
     </div>
     <section class="builds">
       <binary-size-table-view
-          binary-size-info="[[_binarySizeInfo]]"
-          show-budgets="[[_showBudgets]]"></binary-size-table-view>
+          binary-size-info="[[_binarySizeInfo]]"></binary-size-table-view>
     </section>
   </template>
 `;
