@@ -308,6 +308,44 @@ found in the LICENSE file.
       assert.deepEqual(element._computeValidPatchNums(change, 3), [3, 2]);
     });
 
+    test('reload registers checks only once', async () => {
+      class fakeCache {
+        constructor() {
+          return 'asdf';
+        }
+        read() {
+          return {optedIn: true};
+        }
+      };
+      Object.assign(window.buildbucket, {
+        CacheObject: fakeCache,
+        CHECKS_OPT_CACHE_KEY: 'foo',
+      });
+
+      const stub = sandbox.stub();
+      Object.assign(element, {
+        plugin: {
+          getPluginName: () => 'binary-size',
+          restApi: () => ({
+            get: () => Promise.resolve({_account_id: 123}),
+          }),
+          checks: () => ({register: stub}),
+          hook: () => ({onAttached: () => {}}),
+        },
+      });
+
+      // Wrap in try/catch since we're only testing checks registration.
+      try {
+        await element.reload();
+      } catch (e) {}
+      sinon.assert.calledOnce(stub);
+
+      try {
+        await element.reload();
+      } catch (e) {}
+      sinon.assert.calledOnce(stub);
+    });
+
     test('getCheckRunAttempt', () => {
       assert.deepEqual(element.getCheckRunAttempt([
         {builder: {builder: 'a'}},

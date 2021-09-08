@@ -11,6 +11,9 @@ const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
 
 const BUILDBUCKET_HOST = 'cr-buildbucket.appspot.com';
 
+// This is used to prevent the plugin from registering on Checks multiple times.
+let checksRegistered = false;
+
 class BinarySizeView extends Polymer.Element {
   static get template() {
     return binarySizeViewTemplate;
@@ -102,7 +105,8 @@ class BinarySizeView extends Polymer.Element {
 
     const {CacheObject, CHECKS_OPT_CACHE_KEY} = window.buildbucket;
     const optCache = new CacheObject(CHECKS_OPT_CACHE_KEY);
-    if (optCache.read().optedIn) {
+    if (optCache.read().optedIn && !checksRegistered) {
+      checksRegistered = true;
       this.plugin.checks().register({
         fetch: (changeData) => this.fetchChecks(changeData),
       });
@@ -137,7 +141,7 @@ class BinarySizeView extends Polymer.Element {
     }
 
     const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
-        this._validPatchNums);
+        this.change, this._validPatchNums);
     const newBinarySizeInfo = this._processBinarySizeInfo(
         this._pluginConfig.builders, tryBuilds, ciBuilds);
 
@@ -145,7 +149,9 @@ class BinarySizeView extends Polymer.Element {
       this._binarySizeInfo = newBinarySizeInfo;
       this._statusString = this._getStatusString(this._validPatchNums);
       this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
-      this.plugin.checks().announceUpdate();
+      if (checksRegistered) {
+        this.plugin.checks().announceUpdate();
+      }
     } else {
       this._updateIntervalMs = Math.min(
           MAX_UPDATE_INTERVAL_MS,
@@ -164,24 +170,14 @@ class BinarySizeView extends Polymer.Element {
    *   https://gerrit.googlesource.com/gerrit/+/refs/heads/master/polygerrit-ui/app/api/checks.ts
    */
   async fetchChecks(changeData) {
-    const {changeNumber, patchsetNumber} = changeData;
-    let binarySizeInfo;
+    const {changeNumber, patchsetNumber, changeInfo} = changeData;
 
-    // Gerrit's "Files" and "Checks" tab have two different patchset selectors.
-    // The patchset in "Files" is revision._number while in "Checks", is
-    // changeData.patchsetNumber.
-    if (patchsetNumber === this.revision._number) {
-      binarySizeInfo = this._binarySizeInfo;
-    } else {
-      // If the patchsets aren't equal, fetch the correct builds.
-      // TODO(gavinmak): Clean up code and dedupe from _refresh().
-      const patchsets = this._computeValidPatchNums(
-          this.change, patchsetNumber);
-      const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
-          patchsets);
-      binarySizeInfo = this._processBinarySizeInfo(
-          this._pluginConfig.builders, tryBuilds, ciBuilds);
-    }
+    // TODO(gavinmak): Clean up code and dedupe from _refresh().
+    const patchsets = this._computeValidPatchNums(changeInfo, patchsetNumber);
+    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
+        changeInfo, patchsets);
+    const binarySizeInfo = this._processBinarySizeInfo(
+        this._pluginConfig.builders, tryBuilds, ciBuilds);
 
     // If there is no binary size info yet, return no runs or results.
     if (!binarySizeInfo?.rows?.length) {
@@ -249,7 +245,7 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Return builds from Buildbucket that contain information about binary size.
    */
-  async _tryGetNewBinarySizeBuilds(patchsets) {
+  async _tryGetNewBinarySizeBuilds(change, patchsets) {
     const tryBuckets = new Set();
     const ciBuckets = new Set();
     this._pluginConfig.builders.forEach((pair) => {
@@ -258,7 +254,7 @@ class BinarySizeView extends Polymer.Element {
     });
 
     let tryBuilds = await this._getBuilds(
-        tryBuckets, this._gerritChanges(patchsets), []);
+        tryBuckets, this._gerritChanges(change, patchsets), []);
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
     let tryBuildToBuilderPair = new Map();
     tryBuilds.forEach((build) => {
@@ -278,14 +274,12 @@ class BinarySizeView extends Polymer.Element {
   /**
    * Return the Buildbucket tags corresponding to the provided patchset numbers.
    */
-  _gerritChanges(validPatchNums) {
+  _gerritChanges(change, validPatchNums) {
     return validPatchNums.map((patchNum) => {
-      const host = this._pluginConfig.gerritHost;
-      const changeNum = this.change._number;
       return {
-        host: host,
-        project: this.change.project,
-        change: changeNum,
+        host: this._pluginConfig.gerritHost,
+        project: change.project,
+        change: change._number,
         patchset: patchNum,
       }
     });
