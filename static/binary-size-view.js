@@ -431,7 +431,9 @@ class BinarySizeView extends Polymer.Element {
             // 'binary' that get returned in the result set - marker entries
             // such as budget & owner are included in the record as associated
             // properties and should not create distinct records themselves.
-            if (!item.endsWith(".budget") && !item.endsWith(".owner")) {
+            if (!item.endsWith('.budget') &&
+                !item.endsWith('.creepBudget') &&
+                !item.endsWith('.owner')) {
               results.push({
                 id: tryBuild.id,
                 builder: pairDefinition.tryBuilder,
