@@ -180,6 +180,38 @@ found in the LICENSE file.
           ciSize: 1338,
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 1,
+          tryCreepBudget: undefined,
+          ownerUrl: 'owner',
+      }]);
+    });
+
+    test('_binarySizeInfo with creep budget', () => {
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 2, 'a.creepBudget': 1}}}},
+      ], [
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'a.owner': 'owner', 'a.budget': 2, 'a.creepBudget': 1}}}},
+      ]).rows, [{
+          id: '7',
+          builder: 'builder1',
+          binary: 'a',
+          trySize: 1337,
+          tryUrl: 'http://example.org/builder1/7',
+          ciSize: 1338,
+          ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: 2,
+          tryCreepBudget: 1,
           ownerUrl: 'owner',
       }]);
     });

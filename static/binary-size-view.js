@@ -397,6 +397,7 @@ class BinarySizeView extends Polymer.Element {
   _processBinarySizeInfo(builderPairs, tryBuilds, ciBuilds) {
     const results = [];
     let showBudgets = false;
+    let showCreepBudgets = false;
 
     // For each definition of equivalent builder pairs, find builds that match
     // the bucket/builder names, and also have a mutually matching got_revision.
@@ -427,6 +428,9 @@ class BinarySizeView extends Polymer.Element {
             if (!!trySizeInfoDict[item + '.budget']) {
               showBudgets = true
             }
+            if (!!trySizeInfoDict[item + '.creepBudget']) {
+              showCreepBudgets = true
+            }
             // Ensure that it's only the items representing the actual
             // 'binary' that get returned in the result set - marker entries
             // such as budget & owner are included in the record as associated
@@ -443,6 +447,7 @@ class BinarySizeView extends Polymer.Element {
                 ciSize: ciSizeInfoDict[item],
                 ciUrl: ciBuild.url,
                 tryBudget: trySizeInfoDict[item + '.budget'],
+                tryCreepBudget: trySizeInfoDict[item + '.creepBudget'],
                 ownerUrl: trySizeInfoDict[item + '.owner'],
               });
             }
@@ -456,6 +461,7 @@ class BinarySizeView extends Polymer.Element {
     return {
       rows,
       showBudgets,
+      showCreepBudgets,
       checkRunAttempt: this.getCheckRunAttempt(allBuilds),
       checkResultCategory: this.getCheckResultCategory(allBuilds, rows),
     };
