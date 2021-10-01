@@ -437,6 +437,73 @@ found in the LICENSE file.
         {status: 'SUCCESS'},
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
+
+      // If all size deltas <= creep budget, category should be INFO.
+      binarySizeRows = [
+        {tryCreepBudget: 2, trySize: 11, ciSize: 10},
+        {tryCreepBudget: 2, trySize: 12, ciSize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ], binarySizeRows), 'INFO');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'FAILURE'},
+      ], binarySizeRows), 'INFO');
+
+      // If at least one size delta > creep budget, category should be based on
+      // builds.
+      binarySizeRows = [
+        {tryCreepBudget: 2, trySize: 11, ciSize: 10},
+        {tryCreepBudget: 2, trySize: 13, ciSize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ], binarySizeRows), 'WARNING');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+        {status: 'FAILURE'},
+      ], binarySizeRows), 'ERROR');
+
+      // If all sizes <= budget and all size deltas <= creep budget, category
+      // should be INFO.
+      binarySizeRows = [
+        {tryBudget: 12, tryCreepBudget: 2, trySize: 11, ciSize: 10},
+        {tryBudget: 12, tryCreepBudget: 2, trySize: 12, ciSize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ], binarySizeRows), 'INFO');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'FAILURE'},
+      ], binarySizeRows), 'INFO');
+
+      // If all sizes <= budget but at least one size delta > creep budget,
+      // category should be based on builds.
+      binarySizeRows = [
+        {tryBudget: 20, tryCreepBudget: 2, trySize: 11, ciSize: 10},
+        {tryBudget: 20, tryCreepBudget: 2, trySize: 13, ciSize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ], binarySizeRows), 'WARNING');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+        {status: 'FAILURE'},
+      ], binarySizeRows), 'ERROR');
+
+      // If all size deltas <= creep budget but at least one size > budget,
+      // category should be based on builds.
+      binarySizeRows = [
+        {tryBudget: 12, tryCreepBudget: 10, trySize: 11, ciSize: 10},
+        {tryBudget: 12, tryCreepBudget: 10, trySize: 13, ciSize: 10},
+      ];
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+      ], binarySizeRows), 'WARNING');
+      assert.deepEqual(element.getCheckResultCategory([
+        {status: 'SUCCESS'},
+        {status: 'FAILURE'},
+      ], binarySizeRows), 'ERROR');
     });
   });
 </script>

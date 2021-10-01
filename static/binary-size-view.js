@@ -221,7 +221,16 @@ class BinarySizeView extends Polymer.Element {
       }
     }
 
-    if (underBudget) {
+    let underCreepBudget = true;
+    for (const row of binarySizeRows) {
+      if (row.tryCreepBudget != null &&
+          row.trySize - row.ciSize > row.tryCreepBudget) {
+        underCreepBudget = false;
+        break;
+      }
+    }
+
+    if (underBudget && underCreepBudget) {
       return 'INFO';
     }
     if (builds.every(build => build.status === 'SUCCESS')) {
