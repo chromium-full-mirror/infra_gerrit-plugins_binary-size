@@ -214,21 +214,14 @@ class BinarySizeView extends Polymer.Element {
    */
   getCheckResultCategory(builds, binarySizeRows) {
     let underBudget = true;
+    // TODO(atyfto): Make consistent with underCreepBudget.
     for (const row of binarySizeRows) {
       if (row.tryBudget != null && row.trySize > row.tryBudget) {
         underBudget = false;
         break;
       }
     }
-
-    let underCreepBudget = true;
-    for (const row of binarySizeRows) {
-      if (row.tryCreepBudget != null &&
-          row.trySize - row.ciSize > row.tryCreepBudget) {
-        underCreepBudget = false;
-        break;
-      }
-    }
+    const underCreepBudget = !binarySizeRows.some(row => row.creepExceeded);
 
     if (underBudget && underCreepBudget) {
       return 'INFO';
@@ -474,6 +467,8 @@ class BinarySizeView extends Polymer.Element {
                 ciUrl: ciBuild.url,
                 tryBudget: trySizeInfoDict[item + '.budget'],
                 tryCreepBudget: trySizeInfoDict[item + '.creepBudget'],
+                creepExceeded: (trySizeInfoDict[item] - ciSizeInfoDict[item] >
+                                trySizeInfoDict[item + '.creepBudget']),
                 ownerUrl: trySizeInfoDict[item + '.owner'],
               });
             }

@@ -56,9 +56,16 @@ export const binarySizeTableViewTemplate = Polymer.html`
         <td class="size" title="[[row.trySize]] B">
           <a href="[[row.tryUrl]]" target="blank">[[_humanByteSize(row.trySize)]]</a>
         </td>
-        <td class="size" title="[[_subtract(row.trySize, row.ciSize)]] B">
-          [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
-        </td>
+        <template is="dom-if" if="[[!row.creepExceeded]]">
+          <td class="size" title="[[_subtract(row.trySize, row.ciSize)]] B">
+            [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
+          </td>
+        </template>
+        <template is="dom-if" if="[[row.creepExceeded]]">
+          <td class="size, deficit" title="[[_subtract(row.trySize, row.ciSize)]] B">
+            [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
+          </td>
+        </template>
         <td class="size">
           [[_percentSizeDelta(row.ciSize, row.trySize)]]
         </td>

@@ -205,6 +205,7 @@ found in the LICENSE file.
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 1,
           tryCreepBudget: undefined,
+          creepExceeded: false,
           ownerUrl: 'owner',
       }]);
     });
@@ -236,6 +237,39 @@ found in the LICENSE file.
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 2,
           tryCreepBudget: 1,
+          creepExceeded: false,
+          ownerUrl: 'owner',
+      }]);
+    });
+
+    test('_binarySizeInfo with exceeded creep budget', () => {
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1340, 'a.owner': 'owner', 'a.budget': 2, 'a.creepBudget': 1}}}},
+      ], [
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 2, 'a.creepBudget': 1}}}},
+      ]).rows, [{
+          id: '7',
+          builder: 'builder1',
+          binary: 'a',
+          trySize: 1340,
+          tryUrl: 'http://example.org/builder1/7',
+          ciSize: 1337,
+          ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: 2,
+          tryCreepBudget: 1,
+          creepExceeded: true,
           ownerUrl: 'owner',
       }]);
     });
@@ -462,10 +496,10 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
 
-      // If all size deltas <= creep budget, category should be INFO.
+      // If no creep budgets were exceeded, category should be INFO.
       binarySizeRows = [
-        {tryCreepBudget: 2, trySize: 11, ciSize: 10},
-        {tryCreepBudget: 2, trySize: 12, ciSize: 10},
+        {creepExceeded: false},
+        {creepExceeded: false},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -474,11 +508,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'INFO');
 
-      // If at least one size delta > creep budget, category should be based on
+      // If at least one creep budget was exceeded, category should be based on
       // builds.
       binarySizeRows = [
-        {tryCreepBudget: 2, trySize: 11, ciSize: 10},
-        {tryCreepBudget: 2, trySize: 13, ciSize: 10},
+        {creepExceeded: false},
+        {creepExceeded: true},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -488,11 +522,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
 
-      // If all sizes <= budget and all size deltas <= creep budget, category
+      // If all sizes <= budget and no creep budgets were exceeded, category
       // should be INFO.
       binarySizeRows = [
-        {tryBudget: 12, tryCreepBudget: 2, trySize: 11, ciSize: 10},
-        {tryBudget: 12, tryCreepBudget: 2, trySize: 12, ciSize: 10},
+        {creepExceeded: false, tryBudget: 12, trySize: 11},
+        {creepExceeded: false, tryBudget: 12, trySize: 12},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -501,11 +535,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'INFO');
 
-      // If all sizes <= budget but at least one size delta > creep budget,
+      // If all sizes <= budget but at least one creep budget was exceeded,
       // category should be based on builds.
       binarySizeRows = [
-        {tryBudget: 20, tryCreepBudget: 2, trySize: 11, ciSize: 10},
-        {tryBudget: 20, tryCreepBudget: 2, trySize: 13, ciSize: 10},
+        {creepExceeded: false, tryBudget: 20, trySize: 11},
+        {creepExceeded: true, tryBudget: 20, trySize: 13},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -515,11 +549,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
 
-      // If all size deltas <= creep budget but at least one size > budget,
+      // If no creep budgets were exceeded but at least one size > budget,
       // category should be based on builds.
       binarySizeRows = [
-        {tryBudget: 12, tryCreepBudget: 10, trySize: 11, ciSize: 10},
-        {tryBudget: 12, tryCreepBudget: 10, trySize: 13, ciSize: 10},
+        {creepExceeded: false, tryBudget: 12, trySize: 11},
+        {creepExceeded: false, tryBudget: 12, trySize: 13},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
