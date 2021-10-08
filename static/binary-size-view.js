@@ -255,15 +255,11 @@ class BinarySizeView extends Polymer.Element {
    * Return builds from Buildbucket that contain information about binary size.
    */
   async _tryGetNewBinarySizeBuilds(change, patchsets) {
-    const tryBuckets = new Set();
-    const ciBuckets = new Set();
-    this._pluginConfig.builders.forEach((pair) => {
-      tryBuckets.add(pair.tryBucket);
-      ciBuckets.add(pair.ciBucket);
-    });
+    // Get unique builders so we don't query for the same data more than once.
+    const [tryBuilders, ciBuilders] = this._getUniqueTryAndCiBuilders();
 
     let tryBuilds = await this._getBuilds(
-        tryBuckets, this._gerritChanges(change, patchsets), []);
+        tryBuilders, this._gerritChanges(change, patchsets), []);
     tryBuilds = this._selectRelevantBuilds(tryBuilds);
     let tryBuildToBuilderPair = new Map();
     tryBuilds.forEach((build) => {
@@ -274,10 +270,29 @@ class BinarySizeView extends Polymer.Element {
       });
     });
     let ciBuilds = await this._getBuilds(
-      ciBuckets, [], this._revisionTags(tryBuildToBuilderPair));
+      ciBuilders, [], this._revisionTags(tryBuildToBuilderPair));
     ciBuilds = this._selectRelevantBuilds(ciBuilds);
 
     return [tryBuilds, ciBuilds];
+  }
+
+  /**
+   * Return unique try and ci builders from plugin configuration.
+   */
+  _getUniqueTryAndCiBuilders() {
+    const tryBuilderMap = new Map();
+    const ciBuilderMap = new Map();
+    this._pluginConfig.builders.forEach((pair) => {
+      // Use "bucket/builder" key to deduplicate.
+      tryBuilderMap.set(
+        `${pair.tryBucket}/${pair.tryBuilder}`,
+        {bucket: pair.tryBucket, builder: pair.tryBuilder});
+      ciBuilderMap.set(
+        `${pair.ciBucket}/${pair.ciBuilder}`,
+        {bucket: pair.ciBucket, builder: pair.ciBuilder});
+    });
+    return [
+      Array.from(tryBuilderMap.values()), Array.from(ciBuilderMap.values())];
   }
 
   /**
@@ -314,10 +329,10 @@ class BinarySizeView extends Polymer.Element {
   }
 
   /**
-   * Get builds that match any of the buckets and any of the tags.
+   * Get builds that match any of the builders and any of the tags.
    */
-  async _getBuilds(buckets, gerritChanges, tags) {
-    if (buckets.length === 0 ||
+  async _getBuilds(builders, gerritChanges, tags) {
+    if (builders.length === 0 ||
         (tags.length === 0 && gerritChanges.length === 0)) {
       return [];
     }
@@ -332,12 +347,14 @@ class BinarySizeView extends Polymer.Element {
 
     try {
       const requests = [];
-      buckets.forEach((bucket) => {
+      builders.forEach((builder) => {
+        let builderID = window.buildbucket.convertLegacyBucket(builder.bucket);
+        builderID.builder = builder.builder;
         tags.forEach((tag) => {
           requests.push({
             searchBuilds: {
               predicate: {
-                builder: window.buildbucket.convertLegacyBucket(bucket),
+                builder: builderID,
                 tags: [tag],
                 includeExperimental: true,
               },
@@ -350,7 +367,7 @@ class BinarySizeView extends Polymer.Element {
           requests.push({
             searchBuilds: {
               predicate: {
-                builder: window.buildbucket.convertLegacyBucket(bucket),
+                builder: builderID,
                 gerritChanges: [gerritChange],
                 includeExperimental: true,
               },

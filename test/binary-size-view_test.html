@@ -80,9 +80,12 @@ found in the LICENSE file.
       sandbox.stub(window.buildbucket.BuildbucketV2Client.prototype, 'batch')
           .returns(Promise.resolve({}));
 
+      const builders = [
+          {bucket: 'some.bucket', builder: 'builder1'},
+          {bucket: 'a.b.c', builder: 'builder2'},
+      ];
       assert.deepEqual(
-          await element._getBuilds(['some.bucket', 'a.b.c'],
-                                   ['buildset:foo/bar', 'baz'], []),
+          await element._getBuilds(builders, ['buildset:foo/bar', 'baz'], []),
           []);
     });
 
@@ -92,9 +95,12 @@ found in the LICENSE file.
       searchBuilds.onCall(0).returns(Promise.resolve(['build1', 'build2']));
       searchBuilds.onCall(1).returns(Promise.resolve(['build3']));
 
+      const builders = [
+          {bucket: 'some.bucket', builder: 'builder1'},
+          {bucket: 'a.b.c', builder: 'builder2'},
+      ];
       assert.deepEqual(
-          await element._getBuilds(['some.bucket', 'a.b.c'],
-                                   ['buildset:foo/bar', 'baz']),
+          await element._getBuilds(builders, ['buildset:foo/bar', 'baz']),
           ['build1', 'build2', 'build3']);
       const params = searchBuilds.getCall(0).args[0];
       assert.deepEqual(params.getAll('tag'), ['buildset:foo/bar']);
@@ -126,6 +132,24 @@ found in the LICENSE file.
       ];
       // Remember: build IDs are monotonically decreasing.
       assert.deepEqual(element._sortUniqueInfoRows(rows), [rows[2], rows[1]]);
+    });
+
+    test('_getUniqueTryAndCiBuilders', () => {
+      element._pluginConfig = {builders: [{
+          'tryBucket': 'luci.project.try', 'tryBuilder': 'builder1',
+          'ciBucket': 'luci.project.ci', 'ciBuilder': 'Builder 1',
+      }, {
+          'tryBucket': 'luci.project.try', 'tryBuilder': 'builder2',
+          // This should be deduplicated.
+          'ciBucket': 'luci.project.ci', 'ciBuilder': 'Builder 1',
+      }]};
+      assert.deepEqual(element._getUniqueTryAndCiBuilders(), [[
+          {bucket: 'luci.project.try', builder: 'builder1'},
+          {bucket: 'luci.project.try', builder: 'builder2'},
+      ],
+      [
+          {bucket: 'luci.project.ci', builder: 'Builder 1'},
+      ]]);
     });
 
     test('_revisionTags', () => {
