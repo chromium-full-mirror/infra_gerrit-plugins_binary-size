@@ -78,12 +78,12 @@ export const binarySizeTableViewTemplate = Polymer.html`
           <td class="size" title="[[row.tryBudget]] B">
             <a href="[[row.ownerUrl]]" target="blank">[[_humanByteSize(row.tryBudget)]]</a>
           </td>
-          <template is="dom-if" if="[[_checkGreaterThan(row.tryBudget, row.trySize)]]">
+          <template is="dom-if" if="[[!row.budgetExceeded]]">
             <td class="size, surplus">
               [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
             </td>
           </template>
-          <template is="dom-if" if="[[_checkLessThanEqualTo(row.tryBudget, row.trySize)]]">
+          <template is="dom-if" if="[[row.budgetExceeded]]">
             <td class="size, deficit">
               [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
             </td>

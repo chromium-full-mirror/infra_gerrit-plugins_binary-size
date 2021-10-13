@@ -213,16 +213,8 @@ class BinarySizeView extends Polymer.Element {
    * Returns the CheckResult category corresponding to builds.
    */
   getCheckResultCategory(builds, binarySizeRows) {
-    let underBudget = true;
-    // TODO(atyfto): Make consistent with underCreepBudget.
-    for (const row of binarySizeRows) {
-      if (row.tryBudget != null && row.trySize > row.tryBudget) {
-        underBudget = false;
-        break;
-      }
-    }
+    const underBudget = !binarySizeRows.some(row => row.budgetExceeded);
     const underCreepBudget = !binarySizeRows.some(row => row.creepExceeded);
-
     if (underBudget && underCreepBudget) {
       return 'INFO';
     }
@@ -466,6 +458,7 @@ class BinarySizeView extends Polymer.Element {
                 ciSize: ciSizeInfoDict[item],
                 ciUrl: ciBuild.url,
                 tryBudget: trySizeInfoDict[item + '.budget'],
+                budgetExceeded: trySizeInfoDict[item] > trySizeInfoDict[item + '.budget'],
                 tryCreepBudget: trySizeInfoDict[item + '.creepBudget'],
                 creepExceeded: (trySizeInfoDict[item] - ciSizeInfoDict[item] >
                                 trySizeInfoDict[item + '.creepBudget']),

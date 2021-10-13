@@ -96,14 +96,6 @@ export class BinarySizeTableView extends Polymer.Element {
   _subtract(a, b) {
     return a - b;
   }
-
-  _checkGreaterThan(a, b) {
-    return a > b;
-  }
-
-  _checkLessThanEqualTo(a, b) {
-    return a <= b;
-  }
 }
 
 customElements.define(BinarySizeTableView.is, BinarySizeTableView);

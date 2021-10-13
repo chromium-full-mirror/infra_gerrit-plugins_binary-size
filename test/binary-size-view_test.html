@@ -186,6 +186,72 @@ found in the LICENSE file.
            output: {
                properties: {
                    got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner', 'a.budget': 1339}}}},
+      ], [
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'a.owner': 'owner', 'a.budget': 1339}}}},
+      ]).rows, [{
+          id: '7',
+          builder: 'builder1',
+          binary: 'a',
+          trySize: 1337,
+          tryUrl: 'http://example.org/builder1/7',
+          ciSize: 1338,
+          ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: 1339,
+          budgetExceeded: false,
+          tryCreepBudget: undefined,
+          creepExceeded: false,
+          ownerUrl: 'owner',
+      }]);
+    });
+
+    test('_binarySizeInfo with no budgets', () => {
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1337, 'a.owner': 'owner'}}}},
+      ], [
+          {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
+           tags: ['builder:Builder 1'],
+           id: '8', url: 'http://example.org/Builder%201/8',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
+                       'a': 1338, 'a.owner': 'owner'}}}},
+      ]).rows, [{
+          id: '7',
+          builder: 'builder1',
+          binary: 'a',
+          trySize: 1337,
+          tryUrl: 'http://example.org/builder1/7',
+          ciSize: 1338,
+          ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: undefined,
+          budgetExceeded: false,
+          tryCreepBudget: undefined,
+          creepExceeded: false,
+          ownerUrl: 'owner',
+      }]);
+    });
+
+    test('_binarySizeInfo with exceeded budget', () => {
+      assert.deepEqual(element._processBinarySizeInfo(BUILDERS, [
+          {builder: {builder: "builder1", project: 'project', bucket: 'try'},
+           tags: ['builder:builder1'],
+           id: '7', url: 'http://example.org/builder1/7',
+           output: {
+               properties: {
+                   got_revision: 'deadbeef', binary_sizes: {
                        'a': 1337, 'a.owner': 'owner', 'a.budget': 1}}}},
       ], [
           {builder: {builder: "Builder 1", project: 'project', bucket: 'ci'},
@@ -204,6 +270,7 @@ found in the LICENSE file.
           ciSize: 1338,
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 1,
+          budgetExceeded: true,
           tryCreepBudget: undefined,
           creepExceeded: false,
           ownerUrl: 'owner',
@@ -236,6 +303,7 @@ found in the LICENSE file.
           ciSize: 1338,
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 2,
+          budgetExceeded: true,
           tryCreepBudget: 1,
           creepExceeded: false,
           ownerUrl: 'owner',
@@ -268,6 +336,7 @@ found in the LICENSE file.
           ciSize: 1337,
           ciUrl: 'http://example.org/Builder%201/8',
           tryBudget: 2,
+          budgetExceeded: true,
           tryCreepBudget: 1,
           creepExceeded: true,
           ownerUrl: 'owner',
@@ -459,10 +528,10 @@ found in the LICENSE file.
     });
 
     test('getCheckResultCategory', () => {
-      // If no budgets are defined, category should be INFO.
+      // If all no budgets were exceeded, category should be INFO.
       let binarySizeRows = [
-        {tryBudget: undefined, trySize: 10},
-        {tryBudget: undefined, trySize: 10},
+        {budgetExceeded: false},
+        {budgetExceeded: false},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -471,22 +540,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'INFO');
 
-      // If all sizes <= budget, category should be INFO.
+      // If at least one budget was exceeded, category should be based on
+      // builds.
       binarySizeRows = [
-        {tryBudget: 11, trySize: 10},
-        {tryBudget: 10, trySize: 10},
-      ];
-      assert.deepEqual(element.getCheckResultCategory([
-        {status: 'SUCCESS'},
-      ], binarySizeRows), 'INFO');
-      assert.deepEqual(element.getCheckResultCategory([
-        {status: 'FAILURE'},
-      ], binarySizeRows), 'INFO');
-
-      // If at least one size > budget, category should be based on builds.
-      binarySizeRows = [
-        {tryBudget: 5, trySize: 10},
-        {tryBudget: 10, trySize: 10},
+        {budgetExceeded: true},
+        {budgetExceeded: false},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -522,11 +580,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
 
-      // If all sizes <= budget and no creep budgets were exceeded, category
-      // should be INFO.
+      // If no budgets were exceeded and no creep budgets were exceeded,
+      // category should be INFO.
       binarySizeRows = [
-        {creepExceeded: false, tryBudget: 12, trySize: 11},
-        {creepExceeded: false, tryBudget: 12, trySize: 12},
+        {creepExceeded: false, budgetExceeded: false},
+        {creepExceeded: false, budgetExceeded: false},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -535,11 +593,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'INFO');
 
-      // If all sizes <= budget but at least one creep budget was exceeded,
+      // If no budgets were exceeded but at least one creep budget was exceeded,
       // category should be based on builds.
       binarySizeRows = [
-        {creepExceeded: false, tryBudget: 20, trySize: 11},
-        {creepExceeded: true, tryBudget: 20, trySize: 13},
+        {creepExceeded: false, budgetExceeded: false},
+        {creepExceeded: true, budgetExceeded: false},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
@@ -549,11 +607,11 @@ found in the LICENSE file.
         {status: 'FAILURE'},
       ], binarySizeRows), 'ERROR');
 
-      // If no creep budgets were exceeded but at least one size > budget,
+      // If no creep budgets were exceeded but at least budget was exceeded,
       // category should be based on builds.
       binarySizeRows = [
-        {creepExceeded: false, tryBudget: 12, trySize: 11},
-        {creepExceeded: false, tryBudget: 12, trySize: 13},
+        {creepExceeded: false, budgetExceeded: false},
+        {creepExceeded: false, budgetExceeded: true},
       ];
       assert.deepEqual(element.getCheckResultCategory([
         {status: 'SUCCESS'},
