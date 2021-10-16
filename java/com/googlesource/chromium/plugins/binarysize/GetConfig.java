@@ -77,6 +77,8 @@ class GetConfig implements RestReadView<ProjectResource> {
       result.builders.add(pair);
     }
 
+    result.creepExemptionLabel = cfg.getString("labels", null, "creepExemption");
+
     return Response.ok(result);
   }
 
@@ -89,6 +91,9 @@ class GetConfig implements RestReadView<ProjectResource> {
 
     @SerializedName("builders")
     List<BuilderPair> builders = new ArrayList<>();
+
+    @SerializedName("creepExemptionLabel")
+    String creepExemptionLabel;
   }
 
   static class BuilderPair {
