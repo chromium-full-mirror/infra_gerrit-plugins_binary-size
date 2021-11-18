@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {BinarySizeTableView} from './binary-size-table-view.js';
+import {BinarySizeTableView} from './binary-size-table.js';
 
 export const DATA_SYMBOL = Symbol('chromeBinarySizeData');
 

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './binary-size-view.js';
+import './binary-size.js';
 
 Gerrit.install(async (plugin) => {
-  plugin.registerCustomComponent('change-view-integration', 'binary-size-view');
+  plugin.registerCustomComponent('change-view-integration', 'binary-size');
 });

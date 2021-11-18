@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {binarySizeViewTemplate} from './binary-size-view_html.js';
 import {installChecksResult, DATA_SYMBOL} from './checks-result.js';
-import './binary-size-table-view.js';
+import './binary-size-table.js';
 
 const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
 const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
@@ -14,13 +13,55 @@ const BUILDBUCKET_HOST = 'cr-buildbucket.appspot.com';
 // This is used to prevent the plugin from registering on Checks multiple times.
 let checksRegistered = false;
 
-class BinarySizeView extends Polymer.Element {
+class BinarySize extends Polymer.Element {
   static get template() {
-    return binarySizeViewTemplate;
+    return Polymer.html`
+      <style>
+        :host {
+          border-top: 1px solid #ddd;
+          display: block;
+          margin: 1em 0;
+        }
+        .container {
+          align-items: center;
+          display: flex;
+          flex-wrap: wrap;
+        }
+        .header {
+          color: var(--primary-text-color);
+          background-color: var(--table-header-background-color);
+          justify-content: space-between;
+          padding: var(--spacing-m) var(--spacing-l);
+          border-bottom: 1px solid var(--border-color);
+        }
+        .header .label {
+          font-family: var(--header-font-family);
+          font-size: var(--font-size-h3);
+          font-weight: var(--font-weight-h3);
+          line-height: var(--line-height-h3);
+          margin: 0 var(--spacing-l) 0 0;
+        }
+        .header .update {
+          color: var(--secondary-text-color);
+        }
+      </style>
+      <template is="dom-if" if="[[_binarySizeInfo.rows.length]]">
+        <div class="header container">
+          <div class="container">
+            <h3 class="label">Binary size changes</h3>
+            <div class="update">[[_statusString]]</div>
+          </div>
+        </div>
+        <section class="builds">
+          <binary-size-table
+              binary-size-info="[[_binarySizeInfo]]"></binary-size-table>
+        </section>
+      </template>
+    `;
   }
 
   static get is() {
-    return 'binary-size-view';
+    return 'binary-size';
   }
 
   static get properties() {
@@ -571,4 +612,4 @@ class BinarySizeView extends Polymer.Element {
   }
 }
 
-customElements.define(BinarySizeView.is, BinarySizeView);
+customElements.define(BinarySize.is, BinarySize);

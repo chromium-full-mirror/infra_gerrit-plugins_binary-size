@@ -5,14 +5,14 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
-<title>binary-size-view</title>
+<title>binary-size</title>
 
 <script src="../node_modules/@webcomponents/webcomponentsjs/webcomponents-loader.js"></script>
 <script src="../node_modules/web-component-tester/browser.js"></script>
 
 <test-fixture id="basic">
   <template>
-    <binary-size-view></binary-size-view>
+    <binary-size></binary-size>
   </template>
 </test-fixture>
 
@@ -24,9 +24,9 @@ found in the LICENSE file.
     convertLegacyBucket,
     identicalBucket,
   } from './common-test-setup.js';
-  import '../static/binary-size-view.js';
+  import '../static/binary-size.js';
 
-  suite('binary-size-view basic tests', () => {
+  suite('binary-size basic tests', () => {
     let element;
     let sandbox;
 
