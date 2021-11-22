@@ -1,115 +1,124 @@
-// Copyright 2021 The Chromium Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+/**
+ * @license
+ * Copyright 2021 The Chromium Authors. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
 
-export class BinarySizeTable extends Polymer.Element {
-  static get template() {
-    return Polymer.html`
-      <style>
-        table {
-          border-collapse: collapse;
-        }
-        th {
-          padding: .2em .4em;
-          text-align: center;
-        }
-        td {
-          white-space: normal;
-          word-break: break-word;
-          padding: .2em .4em;
-          border-top: 1px solid var(--border-color);
-        }
-        td.size {
-          text-align: right;
-        }
-        td.surplus {
-          color: var(--positive-green-text-color);
-        }
-        td.deficit {
-          color: var(--negative-red-text-color);
-        }
-        a {
-          color: var(--link-color);
-          text-decoration: none;
-        }
-        a:hover {
-          text-decoration: underline;
-        }
-      </style>
+import {css, html, LitElement} from 'lit';
+import {customElement, property} from 'lit/decorators';
+import {BinarySizeInfo} from './binary-size';
+
+const MINUS_SIGN = '\u2212';
+const EM_DASH = '\u2014';
+const LEFT_PARENTHESIS = '\u0028';
+const RIGHT_PARENTHESIS = '\u0029';
+
+@customElement('binary-size-table')
+export class BinarySizeTable extends LitElement {
+  @property()
+  binarySizeInfo: BinarySizeInfo;
+
+  static override styles = css`
+    table {
+      border-collapse: collapse;
+    }
+    th {
+      padding: 0.2em 0.4em;
+      text-align: center;
+    }
+    td {
+      white-space: normal;
+      word-break: break-word;
+      padding: 0.2em 0.4em;
+      border-top: 1px solid var(--border-color);
+    }
+    td.size {
+      text-align: right;
+    }
+    td.surplus {
+      color: var(--positive-green-text-color);
+    }
+    td.deficit {
+      color: var(--negative-red-text-color);
+    }
+    a {
+      color: var(--link-color);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  `;
+
+  override render() {
+    const rows = this.binarySizeInfo?.rows?.map(
+      row => html` <tr>
+        <td class="size" title="${row.ciSize} B">
+          <a href="${row.ciUrl}" target="blank"
+            >${this.humanByteSize(row.ciSize)}</a
+          >
+        </td>
+        <td class="size" title="${row.trySize} B">
+          <a href="${row.tryUrl}" target="blank"
+            >${this.humanByteSize(row.trySize)}</a
+          >
+        </td>
+        <td
+          class="${row.creepExceeded ? 'size, deficit' : 'size'}"
+          title="${row.trySize - row.ciSize} B"
+        >
+          ${this.humanByteSizeDelta(row.ciSize, row.trySize)}
+        </td>
+        <td class="size">${this.percentSizeDelta(row.ciSize, row.trySize)}</td>
+        ${this.binarySizeInfo?.showCreepBudgets
+          ? html` <td class="size" title="${row.tryCreepBudget} B">
+              ${this.humanByteSize(row.tryCreepBudget!)}
+            </td>`
+          : ''}
+        ${this.binarySizeInfo?.showBudgets
+          ? html` <td class="size" title="${row.tryBudget} B">
+                <a href="${row.ownerUrl}" target="blank"
+                  >${this.humanByteSize(row.tryBudget!)}</a
+                >
+              </td>
+              <td class="size, ${row.budgetExceeded ? 'deficit' : 'surplus'}">
+                ${this.humanByteSizeRemainingBudget(
+                  row.tryBudget!,
+                  row.trySize
+                )}
+              </td>`
+          : ''}
+        <td>${row.binary}</td>
+        <td>${row.builder}</td>
+      </tr>`
+    );
+
+    return html`
       <table>
         <tr>
           <th>Size before</th>
           <th>Size after</th>
           <th colspan="2">Size delta</th>
-          <template is="dom-if" if="[[binarySizeInfo.showCreepBudgets]]">
-            <th>Creep budget</th>
-          </template>
-          <template is="dom-if" if="[[binarySizeInfo.showBudgets]]">
-            <th colspan="2">Budget info</th>
-          </template>
+          ${
+            this.binarySizeInfo?.showCreepBudgets
+              ? html`<th>Creep budget</th>`
+              : ''
+          }
+          ${
+            this.binarySizeInfo?.showBudgets
+              ? html`<th colspan="2">Budget info</th>`
+              : ''
+          }
           <th>File</th>
           <th>Builder</td>
         </tr>
-        <template is="dom-repeat" items="[[binarySizeInfo.rows]]" as="row">
-          <tr>
-            <td class="size" title="[[row.ciSize]] B">
-              <a href="[[row.ciUrl]]" target="blank">[[_humanByteSize(row.ciSize)]]</a>
-            </td>
-            <td class="size" title="[[row.trySize]] B">
-              <a href="[[row.tryUrl]]" target="blank">[[_humanByteSize(row.trySize)]]</a>
-            </td>
-            <template is="dom-if" if="[[!row.creepExceeded]]">
-              <td class="size" title="[[_subtract(row.trySize, row.ciSize)]] B">
-                [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
-              </td>
-            </template>
-            <template is="dom-if" if="[[row.creepExceeded]]">
-              <td class="size, deficit" title="[[_subtract(row.trySize, row.ciSize)]] B">
-                [[_humanByteSizeDelta(row.ciSize, row.trySize)]]
-              </td>
-            </template>
-            <td class="size">
-              [[_percentSizeDelta(row.ciSize, row.trySize)]]
-            </td>
-            <template is="dom-if" if="[[binarySizeInfo.showCreepBudgets]]">
-              <td class="size" title="[[row.tryCreepBudget]] B">
-                [[_humanByteSize(row.tryCreepBudget)]]
-              </td>
-            </template>
-            <template is="dom-if" if="[[binarySizeInfo.showBudgets]]">
-              <td class="size" title="[[row.tryBudget]] B">
-                <a href="[[row.ownerUrl]]" target="blank">[[_humanByteSize(row.tryBudget)]]</a>
-              </td>
-              <template is="dom-if" if="[[!row.budgetExceeded]]">
-                <td class="size, surplus">
-                  [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
-                </td>
-              </template>
-              <template is="dom-if" if="[[row.budgetExceeded]]">
-                <td class="size, deficit">
-                  [[_humanByteSizeRemainingBudget(row.tryBudget, row.trySize)]]
-                </td>
-              </template>
-            </template>
-            <td>[[row.binary]]</td>
-            <td>[[row.builder]]</td>
-          </tr>
-        </template>
+        ${rows}
       </table>
     `;
   }
 
-  static get is() {
-    return 'binary-size-table';
-  }
-
-  static get properties() {
-    return {
-      binarySizeInfo: Object,
-    };
-  }
-
-  constructor(binarySizeInfo) {
+  constructor(binarySizeInfo: BinarySizeInfo) {
     super();
     this.binarySizeInfo = binarySizeInfo;
   }
@@ -117,7 +126,7 @@ export class BinarySizeTable extends Polymer.Element {
   /**
    * Convert a positive number of bytes to a human-readable string.
    */
-  _humanByteSize(bytes) {
+  humanByteSize(bytes: number): string {
     const units = ['B', 'KiB', 'MiB', 'GiB'];
     const decPoints = [0, 2, 3, 4];
     let unitIndex = 0;
@@ -131,11 +140,11 @@ export class BinarySizeTable extends Polymer.Element {
   /**
    * Return a plus for positive numbers, a minus for negative numbers.
    */
-  _signFor(number) {
+  signFor(number: number): string {
     if (number > 0) {
       return '+';
     } else if (number < 0) {
-      return '\u2212'; // MINUS SIGN
+      return MINUS_SIGN;
     } else {
       return '';
     }
@@ -145,24 +154,24 @@ export class BinarySizeTable extends Polymer.Element {
    * Convert a difference between two numbers of bytes to a human-readable
    * string, with plus or minus in front.
    */
-  _humanByteSizeDelta(before, after) {
+  humanByteSizeDelta(before: number, after: number): string {
     const delta = after - before;
-    if (delta == 0) {
-      return '\u2014'; // EM DASH
+    if (delta === 0) {
+      return EM_DASH;
     }
-    return this._signFor(delta) + this._humanByteSize(Math.abs(delta));
+    return this.signFor(delta) + this.humanByteSize(Math.abs(delta));
   }
 
   /**
    * Convert a difference between two numbers to a percentage with 4 decimal
    * places, with plus or minus in front.
    */
-  _percentSizeDelta(before, after) {
+  percentSizeDelta(before: number, after: number): string {
     const delta = ((after - before) / before) * 100;
-    if (delta == 0) {
-      return '\u2014'; // EM DASH
+    if (delta === 0) {
+      return EM_DASH;
     }
-    return this._signFor(delta) + Math.abs(delta).toFixed(4) + '%';
+    return this.signFor(delta) + Math.abs(delta).toFixed(4) + '%';
   }
 
   /**
@@ -170,22 +179,20 @@ export class BinarySizeTable extends Polymer.Element {
    * bytes) to a human readable string showing the space remaining or the
    * deficit (in parenthesis).
    */
-  _humanByteSizeRemainingBudget(budget, size) {
+  humanByteSizeRemainingBudget(budget: number, size: number): string {
     const delta = budget - size;
-    if (delta == 0) {
-      return '\u2014'; // EM DASH
+    if (delta === 0) {
+      return EM_DASH;
     }
     if (delta > 0) {
-      return this._humanByteSize(Math.abs(delta));
+      return this.humanByteSize(Math.abs(delta));
     } else {
       // deficit denoted by parenthesis - e.g.: (VALUE)
-      return '\u0028' + this._humanByteSize(Math.abs(delta)) + '\u0029';
+      return (
+        LEFT_PARENTHESIS +
+        this.humanByteSize(Math.abs(delta)) +
+        RIGHT_PARENTHESIS
+      );
     }
   }
-
-  _subtract(a, b) {
-    return a - b;
-  }
 }
-
-customElements.define(BinarySizeTable.is, BinarySizeTable);

@@ -1,12 +1,16 @@
-// Copyright 2021 The Chromium Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+/**
+ * @license
+ * Copyright 2021 The Chromium Authors. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
 
-import {BinarySizeTableView} from './binary-size-table.js';
+import {BinarySizeTable} from './binary-size-table';
 
 export const DATA_SYMBOL = Symbol('chromeBinarySizeData');
 
-export async function installChecksResult(element) {
+// eslint-disable-next-line  @typescript-eslint/no-explicit-any
+export async function installChecksResult(element: any) {
   if (!element?.run) return;
 
   // Remove message div with raw message string.
@@ -17,5 +21,6 @@ export async function installChecksResult(element) {
   }
 
   element.appendChild(
-      new BinarySizeTableView(element.run[DATA_SYMBOL].binarySizeInfo));
+    new BinarySizeTable(element.run[DATA_SYMBOL].binarySizeInfo)
+  );
 }

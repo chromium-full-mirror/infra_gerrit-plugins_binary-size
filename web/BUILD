@@ -1,19 +1,61 @@
-load("@npm//@bazel/rollup:index.bzl", "rollup_bundle")
-load("//tools/bzl:js.bzl", "polygerrit_plugin")
+load("//tools/js:eslint.bzl", "plugin_eslint")
+load("//tools/bzl:js.bzl", "gerrit_js_bundle", "karma_test")
+load("@npm//@bazel/typescript:index.bzl", "ts_config", "ts_project")
 
-rollup_bundle(
-    name = "binary-size-bundle",
-    srcs = glob(["static/*.js"]),
-    entry_point = "static/binary-size.js",
-    rollup_bin = "//tools/node_tools:rollup-bin",
-    sourcemap = "hidden",
+package_group(
+    name = "visibility",
+    packages = ["//plugins/binary-size/..."],
+)
+
+package(default_visibility = [":visibility"])
+
+ts_config(
+    name = "tsconfig",
+    src = "tsconfig.json",
     deps = [
-        "@tools_npm//rollup-plugin-node-resolve",
+        "//plugins:tsconfig-plugins-base.json",
     ],
 )
 
-polygerrit_plugin(
-    name = "binary-size_ui",
-    app = "binary-size-bundle.js",
-    plugin_name = "binary-size",
+ts_project(
+    name = "binary-size-ts",
+    srcs = glob(
+        ["**/*.ts"],
+        exclude = ["**/*test*"],
+    ),
+    incremental = True,
+    out_dir = "_bazel_ts_out",
+    tsc = "//tools/node_tools:tsc-bin",
+    tsconfig = ":tsconfig",
+    deps = [
+        "@plugins_npm//@gerritcodereview/typescript-api",
+        "@plugins_npm//lit",
+    ],
 )
+
+ts_project(
+    name = "binary-size-ts-tests",
+    srcs = glob(["**/*.ts"]),
+    incremental = True,
+    out_dir = "_bazel_ts_out_tests",
+    tsc = "//tools/node_tools:tsc-bin",
+    tsconfig = ":tsconfig",
+    deps = [
+        "@plugins_npm//:node_modules",
+        "@ui_dev_npm//:node_modules"
+    ],
+)
+
+gerrit_js_bundle(
+    name = "binary-size",
+    srcs = [":binary-size-ts"],
+    entry_point = "_bazel_ts_out/plugin.js",
+)
+
+karma_test(
+    name = "karma_test",
+    srcs = ["karma_test.sh"],
+    data = [":binary-size-ts-tests"],
+)
+
+plugin_eslint()

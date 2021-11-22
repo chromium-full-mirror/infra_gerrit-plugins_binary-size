@@ -1,9 +1,125 @@
-// Copyright 2016 The Chromium Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+/**
+ * @license
+ * Copyright 2021 The Chromium Authors. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
 
-import {installChecksResult, DATA_SYMBOL} from './checks-result.js';
-import './binary-size-table.js';
+import {css, html, LitElement, PropertyValues} from 'lit';
+import {customElement, property, state} from 'lit/decorators';
+import {installChecksResult, DATA_SYMBOL} from './checks-result';
+import './binary-size-table';
+import {PluginApi} from '@gerritcodereview/typescript-api/plugin';
+import {
+  ChangeInfo,
+  ChangeStatus,
+  PatchSetNum,
+  RevisionInfo,
+  RevisionKind,
+} from '@gerritcodereview/typescript-api/rest-api';
+import {
+  Category,
+  ChangeData,
+  CheckRun,
+  ResponseCode,
+  RunStatus,
+} from '@gerritcodereview/typescript-api/checks';
+
+export declare interface BinarySizeRow {
+  id: string;
+  builder: string;
+  binary: string;
+
+  ciSize: number;
+  ciUrl?: string;
+  ciBudget?: number;
+
+  trySize: number;
+  tryUrl?: string;
+  tryBudget?: number;
+
+  budgetExceeded: boolean;
+
+  tryCreepBudget?: number;
+  creepExceeded: boolean;
+
+  ownerUrl: string;
+}
+
+export declare interface BinarySizeInfo {
+  showBudgets: boolean;
+  showCreepBudgets: boolean;
+  rows: BinarySizeRow[];
+}
+
+export declare interface BinarySizeConfig {
+  gitHost: string;
+  gerritHost: string;
+  builders: BuilderPair[];
+  creepExemptionLabel: string;
+}
+
+export declare interface BuilderPair {
+  tryBuilder: string;
+  tryBucket: string;
+  ciBuilder: string;
+  ciBucket: string;
+  ciBuilderRepo?: string;
+}
+
+declare interface BuildbucketRequest {
+  searchBuilds: {
+    predicate: {
+      builder: string;
+      tags?: BuildbucketTag[];
+      gerritChanges?: object[];
+      includeExperimental: boolean;
+    };
+    fields: string;
+    pageSize: number;
+  };
+}
+
+declare interface BuildbucketResponse {
+  error?: string;
+  searchBuilds?: {
+    builds: BuildbucketBuild[];
+  };
+}
+
+declare interface BuildbucketTag {
+  key: string;
+  value: string;
+}
+
+export declare interface BuildbucketBuilder {
+  project?: string;
+  bucket: string;
+  builder: string;
+}
+
+export declare interface BuildbucketBuild {
+  id: string;
+  builder: BuildbucketBuilder;
+  status: string;
+  output: {
+    // eslint-disable-next-line  @typescript-eslint/no-explicit-any
+    properties: any;
+  };
+  tags: BuildbucketTag[];
+  url?: string;
+}
+
+declare interface CompareFunction {
+  (a: BinarySizeRow, b: BinarySizeRow): number;
+}
+
+declare global {
+  interface Window {
+    // eslint-disable-next-line  @typescript-eslint/no-explicit-any
+    buildbucket: any;
+  }
+}
 
 const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
 const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
@@ -13,97 +129,109 @@ const BUILDBUCKET_HOST = 'cr-buildbucket.appspot.com';
 // This is used to prevent the plugin from registering on Checks multiple times.
 let checksRegistered = false;
 
-class BinarySize extends Polymer.Element {
-  static get template() {
-    return Polymer.html`
-      <style>
-        :host {
-          border-top: 1px solid #ddd;
-          display: block;
-          margin: 1em 0;
-        }
-        .container {
-          align-items: center;
-          display: flex;
-          flex-wrap: wrap;
-        }
-        .header {
-          color: var(--primary-text-color);
-          background-color: var(--table-header-background-color);
-          justify-content: space-between;
-          padding: var(--spacing-m) var(--spacing-l);
-          border-bottom: 1px solid var(--border-color);
-        }
-        .header .label {
-          font-family: var(--header-font-family);
-          font-size: var(--font-size-h3);
-          font-weight: var(--font-weight-h3);
-          line-height: var(--line-height-h3);
-          margin: 0 var(--spacing-l) 0 0;
-        }
-        .header .update {
-          color: var(--secondary-text-color);
-        }
-      </style>
-      <template is="dom-if" if="[[_binarySizeInfo.rows.length]]">
-        <div class="header container">
-          <div class="container">
-            <h3 class="label">Binary size changes</h3>
-            <div class="update">[[_statusString]]</div>
-          </div>
+@customElement('binary-size')
+export class BinarySize extends LitElement {
+  static override styles = css`
+    :host {
+      border-top: 1px solid #ddd;
+      display: block;
+      margin: 1em 0;
+    }
+    .container {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .header {
+      color: var(--primary-text-color);
+      background-color: var(--table-header-background-color);
+      justify-content: space-between;
+      padding: var(--spacing-m) var(--spacing-l);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .header .label {
+      font-family: var(--header-font-family);
+      font-size: var(--font-size-h3);
+      font-weight: var(--font-weight-h3);
+      line-height: var(--line-height-h3);
+      margin: 0 var(--spacing-l) 0 0;
+    }
+    .header .update {
+      color: var(--secondary-text-color);
+    }
+  `;
+
+  override render() {
+    if (!this.binarySizeInfo?.rows?.length) {
+      return;
+    }
+    return html`
+      <div class="header container">
+        <div class="container">
+          <h3 class="label">Binary size changes</h3>
+          <div class="update">${this.statusString}</div>
         </div>
-        <section class="builds">
-          <binary-size-table
-              binary-size-info="[[_binarySizeInfo]]"></binary-size-table>
-        </section>
-      </template>
+      </div>
+      <section class="builds">
+        <binary-size-table
+          .binarySizeInfo=${this.binarySizeInfo}
+        ></binary-size-table>
+      </section>
     `;
   }
 
-  static get is() {
-    return 'binary-size';
+  @property()
+  plugin!: PluginApi;
+
+  @property()
+  change!: ChangeInfo;
+
+  @property()
+  revision!: RevisionInfo;
+
+  @state()
+  binarySizeInfo: BinarySizeInfo | null = null;
+
+  @state()
+  statusString = '';
+
+  @state()
+  needsUpdate = false;
+
+  @property()
+  pluginConfig: BinarySizeConfig | null = null;
+
+  @state()
+  updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+
+  @state()
+  updateTimeoutID: number | null = null;
+
+  @state()
+  validPatchNums: PatchSetNum[] = [];
+
+  @state()
+  boundListener: () => void;
+
+  override update(changedProperties: PropertyValues) {
+    if (changedProperties.has('change') || changedProperties.has('revision')) {
+      this.validPatchNums = this.computeValidPatchNums(
+        this.change,
+        this.revision._number
+      );
+      this.refresh();
+    }
+    super.update(changedProperties);
   }
-
-  static get properties() {
-    return {
-      plugin: Object,
-      projectName: String,
-      change: Object,
-      revision: Object,
-
-      _validPatchNums: {
-        type: Array,
-        computed: '_computeValidPatchNums(change, revision._number)',
-        observer: '_refresh',
-      },
-      _pluginConfig: Object,
-      _binarySizeInfo: Object,
-      _cachedBuilds: {
-        type: Array,
-        value() { return [[], []]; },
-      },
-      _statusString: String,
-      _needsUpdate: {
-        type: Boolean,
-        value: false,
-      },
-      _updateIntervalMs: {
-        type: Number,
-        value: DEFAULT_UPDATE_INTERVAL_MS,
-      },
-      _updateTimeoutID: Number,
-    };
-  }
-
 
   constructor() {
     super();
-    this._boundListener = this._handleVisibilityChange.bind(this);
+    this.boundListener = () => this.handleVisibilityChange();
   }
 
-  connectedCallback() {
+  override connectedCallback() {
     super.connectedCallback();
-    document.addEventListener('visibilitychange', this._boundListener);
+    document.addEventListener('visibilitychange', this.boundListener);
     if (!this.change) {
       console.warn('element attached without change property set.');
       return;
@@ -111,16 +239,16 @@ class BinarySize extends Polymer.Element {
     this.reload();
   }
 
-  disconnectedCallback() {
+  override disconnectedCallback() {
     super.disconnectedCallback();
-    document.removeEventListener('visibilitychange', this._boundListener);
-    this._clearUpdateTimeout();
+    document.removeEventListener('visibilitychange', this.boundListener);
+    this.clearUpdateTimeout();
   }
 
-  _clearUpdateTimeout() {
-    if (this._updateTimeoutID) {
-      window.clearTimeout(this._updateTimeoutID);
-      this._updateTimeoutID = null;
+  private clearUpdateTimeout() {
+    if (this.updateTimeoutID) {
+      window.clearTimeout(this.updateTimeoutID);
+      this.updateTimeoutID = null;
     }
   }
 
@@ -131,16 +259,19 @@ class BinarySize extends Polymer.Element {
     const pluginName = this.plugin.getPluginName();
     const project = this.change.project;
 
-    this._pluginConfig = await this.plugin.restApi().get(
-        `/projects/${encodeURIComponent(project)}/${pluginName}~config`);
-    if (!this._pluginConfig) {
-      console.log('binary-size plugin not configured for this project.');
+    this.pluginConfig = await this.plugin
+      .restApi()
+      .get(`/projects/${encodeURIComponent(project)}/${pluginName}~config`);
+    if (!this.pluginConfig) {
+      console.info('binary-size plugin not configured for this project.');
       return;
     }
 
     if (!window.buildbucket) {
-      console.error('The "binary-size" plugin requires the "buildbucket"' +
-                    ' plugin for searching builds. Please activate both.');
+      console.error(
+        'The "binary-size" plugin requires the "buildbucket"' +
+          ' plugin for searching builds. Please activate both.'
+      );
       return;
     }
 
@@ -149,59 +280,67 @@ class BinarySize extends Polymer.Element {
     if (optCache.read().optedIn && !checksRegistered) {
       checksRegistered = true;
       this.plugin.checks().register({
-        fetch: (changeData) => this.fetchChecks(changeData),
+        fetch: changeData => this.fetchChecks(changeData),
       });
       this.plugin.hook('check-result-expanded').onAttached(installChecksResult);
     }
 
-    await this._refresh();
+    await this.refresh();
   }
 
-  _handleVisibilityChange(e) {
-    if (!document.hidden && this._needsUpdate) {
-      this._refresh();
-      this._needsUpdate = false;
+  private handleVisibilityChange() {
+    if (!document.hidden && this.needsUpdate) {
+      this.refresh();
+      this.needsUpdate = false;
     }
   }
 
-  _updateTimerFired() {
+  private updateTimerFired() {
     if (document.hidden) {
-      this._needsUpdate = true;
+      this.needsUpdate = true;
       return;
     }
-    this._refresh();
+    this.refresh();
   }
 
   /**
    * Fetch builds from Buildbucket, update the view with information about
    * binary size, and update the timeout depending on success/failure.
    */
-  async _refresh() {
-    if (!this._pluginConfig) {
+  private async refresh() {
+    if (!this.pluginConfig) {
       return;
     }
 
-    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
-        this.change, this._validPatchNums);
-    const newBinarySizeInfo = this._processBinarySizeInfo(
-        this._pluginConfig.builders, tryBuilds, ciBuilds);
+    const [tryBuilds, ciBuilds] = await this.tryGetNewBinarySizeBuilds(
+      this.change,
+      this.validPatchNums
+    );
+    const newBinarySizeInfo = this.processBinarySizeInfo(
+      this.pluginConfig.builders,
+      tryBuilds,
+      ciBuilds
+    );
 
     if (newBinarySizeInfo?.rows?.length) {
-      this._binarySizeInfo = newBinarySizeInfo;
-      this._statusString = this._getStatusString(this._validPatchNums);
-      this._updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+      this.binarySizeInfo = newBinarySizeInfo;
+      this.statusString = this.getStatusString(this.validPatchNums);
+      this.updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
       if (checksRegistered) {
         this.plugin.checks().announceUpdate();
       }
     } else {
-      this._updateIntervalMs = Math.min(
-          MAX_UPDATE_INTERVAL_MS,
-          (1 + Math.random()) * this._updateIntervalMs * 2);
+      this.updateIntervalMs = Math.min(
+        MAX_UPDATE_INTERVAL_MS,
+        (1 + Math.random()) * this.updateIntervalMs * 2
+      );
     }
 
-    this._clearUpdateTimeout();
-    this._updateTimeoutID = window.setTimeout(
-        this._updateTimerFired.bind(this), this._updateIntervalMs);
+    this.clearUpdateTimeout();
+    this.updateTimeoutID = window.setTimeout(
+      this.updateTimerFired.bind(this),
+      this.updateIntervalMs
+    );
   }
 
   /**
@@ -210,66 +349,79 @@ class BinarySize extends Polymer.Element {
    * For more information on the Checks API:
    *   https://gerrit.googlesource.com/gerrit/+/refs/heads/master/polygerrit-ui/app/api/checks.ts
    */
-  async fetchChecks(changeData) {
+  async fetchChecks(changeData: ChangeData) {
     const {changeNumber, patchsetNumber, changeInfo} = changeData;
 
-    // TODO(gavinmak): Clean up code and dedupe from _refresh().
-    const patchsets = this._computeValidPatchNums(changeInfo, patchsetNumber);
-    const [tryBuilds, ciBuilds] = await this._tryGetNewBinarySizeBuilds(
-        changeInfo, patchsets);
-    const binarySizeInfo = this._processBinarySizeInfo(
-        this._pluginConfig.builders, tryBuilds, ciBuilds);
+    // TODO(gavinmak): Clean up code and dedupe from refresh().
+    const patchsets = this.computeValidPatchNums(
+      changeInfo,
+      patchsetNumber as PatchSetNum
+    );
+    const [tryBuilds, ciBuilds] = await this.tryGetNewBinarySizeBuilds(
+      changeInfo,
+      patchsets
+    );
+    const binarySizeInfo = this.processBinarySizeInfo(
+      this.pluginConfig!.builders,
+      tryBuilds,
+      ciBuilds
+    );
 
     // If there is no binary size info yet, return no runs or results.
     if (!binarySizeInfo?.rows?.length) {
-      return {responseCode: 'OK'};
+      return {responseCode: ResponseCode.OK};
     }
 
     const runId = `//${BUILDBUCKET_HOST}/binary-size-plugin`;
     return {
-      responseCode: 'OK',
-      runs: [{
-        change: changeNumber,
-        patchset: patchsetNumber,
-        attempt: binarySizeInfo.checkRunAttempt,
-        externalId: runId,
-        checkName: 'Binary Size',
-        checkDescription:
+      responseCode: ResponseCode.OK,
+      runs: [
+        {
+          change: changeNumber,
+          patchset: patchsetNumber,
+          attempt: binarySizeInfo.checkRunAttempt,
+          externalId: runId,
+          checkName: 'Binary Size',
+          checkDescription:
             'This run shows how your change and patchset affect binary sizes',
-        checkLink: 'https://chromium.googlesource.com/' +
+          checkLink:
+            'https://chromium.googlesource.com/' +
             'infra/gerrit-plugins/binary-size/+/HEAD/README.md',
-        status: 'COMPLETED',
-        results: [{
-          externalId: `${runId}/result`,
-          category: binarySizeInfo.checkResultCategory,
-          summary: 'Binary Size Changes',
-          message: 'Expand to view the changes in binary sizes.',
-        }],
-        [DATA_SYMBOL]: {binarySizeInfo},
-      }],
+          status: RunStatus.COMPLETED,
+          results: [
+            {
+              externalId: `${runId}/result`,
+              category: binarySizeInfo.checkResultCategory,
+              summary: 'Binary Size Changes',
+              message: 'Expand to view the changes in binary sizes.',
+            },
+          ],
+          [DATA_SYMBOL]: {binarySizeInfo},
+        } as CheckRun,
+      ],
     };
   }
 
   /**
    * Returns the CheckResult category corresponding to builds.
    */
-  getCheckResultCategory(builds, binarySizeRows) {
-    const underBudget = !binarySizeRows.some(row => row.budgetExceeded);
-    const underCreepBudget = !binarySizeRows.some(row => row.creepExceeded);
+  getCheckResultCategory(builds: BuildbucketBuild[], rows: BinarySizeRow[]) {
+    const underBudget = !rows.some(row => row.budgetExceeded);
+    const underCreepBudget = !rows.some(row => row.creepExceeded);
     if (underBudget && underCreepBudget) {
-      return 'INFO';
+      return Category.INFO;
     }
     if (builds.every(build => build.status === 'SUCCESS')) {
-      return 'WARNING';
+      return Category.WARNING;
     }
-    return 'ERROR';
+    return Category.ERROR;
   }
 
   /**
    * Returns the CheckRun attempt number corresponding to builds.
    */
-  getCheckRunAttempt(builds) {
-    const buildCount = {};
+  getCheckRunAttempt(builds: BuildbucketBuild[]) {
+    const buildCount: {[key: string]: number} = {};
     builds.forEach(build => {
       const name = build.builder.builder;
       buildCount[name] = name in buildCount ? buildCount[name] + 1 : 1;
@@ -280,24 +432,33 @@ class BinarySize extends Polymer.Element {
   /**
    * Return builds from Buildbucket that contain information about binary size.
    */
-  async _tryGetNewBinarySizeBuilds(change, patchsets) {
+  async tryGetNewBinarySizeBuilds(
+    change: ChangeInfo,
+    patchsets: PatchSetNum[]
+  ): Promise<BuildbucketBuild[][]> {
     // Get unique builders so we don't query for the same data more than once.
-    const [tryBuilders, ciBuilders] = this._getUniqueTryAndCiBuilders();
+    const [tryBuilders, ciBuilders] = this.getUniqueTryAndCiBuilders();
 
-    let tryBuilds = await this._getBuilds(
-        tryBuilders, this._gerritChanges(change, patchsets), []);
-    tryBuilds = this._selectRelevantBuilds(tryBuilds);
-    let tryBuildToBuilderPair = new Map();
-    tryBuilds.forEach((build) => {
-      this._pluginConfig.builders.forEach((pair) => {
-        if (build.builder.builder == pair.tryBuilder) {
+    let tryBuilds = await this.getBuilds(
+      tryBuilders,
+      this.gerritChanges(change, patchsets),
+      []
+    );
+    tryBuilds = this.selectRelevantBuilds(tryBuilds);
+    const tryBuildToBuilderPair: Map<BuildbucketBuild, BuilderPair> = new Map();
+    tryBuilds.forEach(build => {
+      this.pluginConfig!.builders.forEach(pair => {
+        if (build.builder.builder === pair.tryBuilder) {
           tryBuildToBuilderPair.set(build, pair);
         }
       });
     });
-    let ciBuilds = await this._getBuilds(
-      ciBuilders, [], this._revisionTags(tryBuildToBuilderPair));
-    ciBuilds = this._selectRelevantBuilds(ciBuilds);
+    let ciBuilds = await this.getBuilds(
+      ciBuilders,
+      [],
+      this.revisionTags(tryBuildToBuilderPair)
+    );
+    ciBuilds = this.selectRelevantBuilds(ciBuilds);
 
     return [tryBuilds, ciBuilds];
   }
@@ -305,33 +466,37 @@ class BinarySize extends Polymer.Element {
   /**
    * Return unique try and ci builders from plugin configuration.
    */
-  _getUniqueTryAndCiBuilders() {
-    const tryBuilderMap = new Map();
-    const ciBuilderMap = new Map();
-    this._pluginConfig.builders.forEach((pair) => {
+  getUniqueTryAndCiBuilders(): BuildbucketBuilder[][] {
+    const tryBuilderMap: Map<string, BuildbucketBuilder> = new Map();
+    const ciBuilderMap: Map<string, BuildbucketBuilder> = new Map();
+    this.pluginConfig!.builders.forEach(pair => {
       // Use "bucket/builder" key to deduplicate.
-      tryBuilderMap.set(
-        `${pair.tryBucket}/${pair.tryBuilder}`,
-        {bucket: pair.tryBucket, builder: pair.tryBuilder});
-      ciBuilderMap.set(
-        `${pair.ciBucket}/${pair.ciBuilder}`,
-        {bucket: pair.ciBucket, builder: pair.ciBuilder});
+      tryBuilderMap.set(`${pair.tryBucket}/${pair.tryBuilder}`, {
+        bucket: pair.tryBucket,
+        builder: pair.tryBuilder,
+      });
+      ciBuilderMap.set(`${pair.ciBucket}/${pair.ciBuilder}`, {
+        bucket: pair.ciBucket,
+        builder: pair.ciBuilder,
+      });
     });
     return [
-      Array.from(tryBuilderMap.values()), Array.from(ciBuilderMap.values())];
+      Array.from(tryBuilderMap.values()),
+      Array.from(ciBuilderMap.values()),
+    ];
   }
 
   /**
    * Return the Buildbucket tags corresponding to the provided patchset numbers.
    */
-  _gerritChanges(change, validPatchNums) {
-    return validPatchNums.map((patchNum) => {
+  gerritChanges(change: ChangeInfo, validPatchNums: PatchSetNum[]) {
+    return validPatchNums.map(patchNum => {
       return {
-        host: this._pluginConfig.gerritHost,
+        host: this.pluginConfig!.gerritHost,
         project: change.project,
         change: change._number,
         patchset: patchNum,
-      }
+      };
     });
   }
 
@@ -339,16 +504,18 @@ class BinarySize extends Polymer.Element {
    * Return the Buildbucket tags corresponding to the base revision of each
    * of the provided builds.
    */
-  _revisionTags(tryBuildToBuilderPair) {
-    const tags = new Map();
+  revisionTags(
+    tryBuildToBuilderPair: Map<BuildbucketBuild, BuilderPair>
+  ): BuildbucketTag[] {
+    const tags: Map<string, BuildbucketTag> = new Map();
     tryBuildToBuilderPair.forEach((builderPair, build) => {
-      const host = this._pluginConfig.gitHost;
+      const host = this.pluginConfig!.gitHost;
       const project = builderPair.ciBuilderRepo || this.change.project;
       const revision = build.output.properties.got_revision;
       const value = `commit/gitiles/${host}/${project}/+/${revision}`;
       tags.set(value, {
         key: 'buildset',
-        value: value,
+        value,
       });
     });
     return Array.from(tags.values());
@@ -357,9 +524,15 @@ class BinarySize extends Polymer.Element {
   /**
    * Get builds that match any of the builders and any of the tags.
    */
-  async _getBuilds(builders, gerritChanges, tags) {
-    if (builders.length === 0 ||
-        (tags.length === 0 && gerritChanges.length === 0)) {
+  async getBuilds(
+    builders: BuildbucketBuilder[],
+    gerritChanges: object[],
+    tags: BuildbucketTag[]
+  ): Promise<BuildbucketBuild[]> {
+    if (
+      builders.length === 0 ||
+      (tags.length === 0 && gerritChanges.length === 0)
+    ) {
       return [];
     }
     const bb = new window.buildbucket.BuildbucketV2Client(BUILDBUCKET_HOST);
@@ -369,14 +542,18 @@ class BinarySize extends Polymer.Element {
       'status',
       'output.properties.fields.binarySizes',
       'output.properties.fields.gotRevision',
-    ].map(f => `builds.*.${f}`).join(',');
+    ]
+      .map(f => `builds.*.${f}`)
+      .join(',');
 
     try {
-      const requests = [];
-      builders.forEach((builder) => {
-        let builderID = window.buildbucket.convertLegacyBucket(builder.bucket);
+      const requests: BuildbucketRequest[] = [];
+      builders.forEach((builder: BuildbucketBuilder) => {
+        const builderID = window.buildbucket.convertLegacyBucket(
+          builder.bucket
+        );
         builderID.builder = builder.builder;
-        tags.forEach((tag) => {
+        tags.forEach(tag => {
           requests.push({
             searchBuilds: {
               predicate: {
@@ -386,10 +563,10 @@ class BinarySize extends Polymer.Element {
               },
               fields,
               pageSize: 500,
-            }
+            },
           });
         });
-        gerritChanges.forEach((gerritChange) => {
+        gerritChanges.forEach(gerritChange => {
           requests.push({
             searchBuilds: {
               predicate: {
@@ -399,22 +576,23 @@ class BinarySize extends Polymer.Element {
               },
               fields,
               pageSize: 500,
-            }
+            },
           });
         });
       });
-      const res = await bb.batch({requests: requests});
-      const builds = (res['responses'] || []).map((response) => {
-        if ('error' in response) {
-          console.error('Buildbucket response contains error',
-                        response['error']);
-          return [];
+      const res = await bb.batch({requests});
+      const builds = (res.responses || []).map(
+        (response: BuildbucketResponse) => {
+          if (Object.prototype.hasOwnProperty.call(response, 'error')) {
+            console.error(
+              'Buildbucket response contains error',
+              response.error
+            );
+            return [];
+          }
+          return response.searchBuilds?.builds || [];
         }
-        if (!('builds' in response['searchBuilds'])) {
-          return [];
-        }
-        return response['searchBuilds']['builds'];
-      });
+      );
       // Concatenate builds in all responses. Assume that the builds in the
       // response for each tag entry in tags are mutually exclusive, because
       // each tag represents one patchset of the CL.
@@ -429,12 +607,12 @@ class BinarySize extends Polymer.Element {
    * Filter out builds that don't have properties needed to display binary size
    * information.
    */
-  _selectRelevantBuilds(builds) {
-    return builds.filter((build) => {
+  selectRelevantBuilds(builds: BuildbucketBuild[]) {
+    return builds.filter(build => {
       if (!build.output || !build.output.properties) {
         return false;
       }
-      const properties = build.output.properties
+      const properties = build.output.properties;
 
       return properties.got_revision && properties.binary_sizes;
     });
@@ -446,50 +624,64 @@ class BinarySize extends Polymer.Element {
    * used as a baseline for the calculation of binary size difference, typically
    * CI builds with base revisions that match tryBuilds.
    */
-  _processBinarySizeInfo(builderPairs, tryBuilds, ciBuilds) {
-    const results = [];
+  processBinarySizeInfo(
+    builderPairs: BuilderPair[],
+    tryBuilds: BuildbucketBuild[],
+    ciBuilds: BuildbucketBuild[]
+  ) {
+    const results: BinarySizeRow[] = [];
     let showBudgets = false;
     let showCreepBudgets = false;
 
     // For each definition of equivalent builder pairs, find builds that match
     // the bucket/builder names, and also have a mutually matching got_revision.
-    builderPairs.forEach((pairDefinition) => {
-      const selectedTryBuilds = tryBuilds.filter((tryBuild) => (
-          window.buildbucket.identicalBucket(tryBuild.builder,
-            window.buildbucket.convertLegacyBucket(pairDefinition.tryBucket)) &&
-          tryBuild.builder.builder === pairDefinition.tryBuilder));
+    builderPairs.forEach(pairDefinition => {
+      const selectedTryBuilds = tryBuilds.filter(
+        tryBuild =>
+          window.buildbucket.identicalBucket(
+            tryBuild.builder,
+            window.buildbucket.convertLegacyBucket(pairDefinition.tryBucket)
+          ) && tryBuild.builder.builder === pairDefinition.tryBuilder
+      );
 
-      const selectedCiBuilds = ciBuilds.filter((ciBuild) => (
-          window.buildbucket.identicalBucket(ciBuild.builder,
-            window.buildbucket.convertLegacyBucket(pairDefinition.ciBucket)) &&
-          ciBuild.builder.builder === pairDefinition.ciBuilder));
+      const selectedCiBuilds = ciBuilds.filter(
+        ciBuild =>
+          window.buildbucket.identicalBucket(
+            ciBuild.builder,
+            window.buildbucket.convertLegacyBucket(pairDefinition.ciBucket)
+          ) && ciBuild.builder.builder === pairDefinition.ciBuilder
+      );
 
-      selectedTryBuilds.forEach((tryBuild) => {
-        selectedCiBuilds.forEach((ciBuild) => {
-          if (tryBuild.output.properties.got_revision !==
-              ciBuild.output.properties.got_revision) {
+      selectedTryBuilds.forEach(tryBuild => {
+        selectedCiBuilds.forEach(ciBuild => {
+          if (
+            tryBuild.output.properties.got_revision !==
+            ciBuild.output.properties.got_revision
+          ) {
             return;
           }
           const trySizeInfoDict = tryBuild.output.properties.binary_sizes;
           const ciSizeInfoDict = ciBuild.output.properties.binary_sizes;
 
           for (const item in trySizeInfoDict) {
-            if (!ciSizeInfoDict.hasOwnProperty(item)) {
+            if (!Object.prototype.hasOwnProperty.call(ciSizeInfoDict, item)) {
               continue;
             }
-            if (!!trySizeInfoDict[item + '.budget']) {
-              showBudgets = true
+            if (trySizeInfoDict[item + '.budget']) {
+              showBudgets = true;
             }
-            if (!!trySizeInfoDict[item + '.creepBudget']) {
-              showCreepBudgets = true
+            if (trySizeInfoDict[item + '.creepBudget']) {
+              showCreepBudgets = true;
             }
             // Ensure that it's only the items representing the actual
             // 'binary' that get returned in the result set - marker entries
             // such as budget & owner are included in the record as associated
             // properties and should not create distinct records themselves.
-            if (!item.endsWith('.budget') &&
-                !item.endsWith('.creepBudget') &&
-                !item.endsWith('.owner')) {
+            if (
+              !item.endsWith('.budget') &&
+              !item.endsWith('.creepBudget') &&
+              !item.endsWith('.owner')
+            ) {
               results.push({
                 id: tryBuild.id,
                 builder: pairDefinition.tryBuilder,
@@ -499,10 +691,12 @@ class BinarySize extends Polymer.Element {
                 ciSize: ciSizeInfoDict[item],
                 ciUrl: ciBuild.url,
                 tryBudget: trySizeInfoDict[item + '.budget'],
-                budgetExceeded: trySizeInfoDict[item] > trySizeInfoDict[item + '.budget'],
+                budgetExceeded:
+                  trySizeInfoDict[item] > trySizeInfoDict[item + '.budget'],
                 tryCreepBudget: trySizeInfoDict[item + '.creepBudget'],
-                creepExceeded: (trySizeInfoDict[item] - ciSizeInfoDict[item] >
-                                trySizeInfoDict[item + '.creepBudget']),
+                creepExceeded:
+                  trySizeInfoDict[item] - ciSizeInfoDict[item] >
+                  trySizeInfoDict[item + '.creepBudget'],
                 ownerUrl: trySizeInfoDict[item + '.owner'],
               });
             }
@@ -511,7 +705,7 @@ class BinarySize extends Polymer.Element {
       });
     });
 
-    const rows = this._sortUniqueInfoRows(results);
+    const rows = this.sortUniqueInfoRows(results);
     const allBuilds = [...tryBuilds, ...ciBuilds];
     return {
       rows,
@@ -526,45 +720,48 @@ class BinarySize extends Polymer.Element {
    * Sort rows of binary size information by builder, and keep only the latest
    * build for each.
    */
-  _sortUniqueInfoRows(rows) {
-    const compareBuilderName = (a, b) => {
-      return (a.builder.localeCompare(b.builder) ||
-              a.binary.localeCompare(b.binary));
-    };
-    const compareId = (a, b) => {
-      return -window.buildbucket.compareBuildIds(a.id, b.id);
-    };
-    return this._sortUniqueItems(rows, compareBuilderName, compareId);
+  sortUniqueInfoRows(rows: BinarySizeRow[]): BinarySizeRow[] {
+    const compareBuilderName = (a: BinarySizeRow, b: BinarySizeRow) =>
+      a.builder.localeCompare(b.builder) || a.binary.localeCompare(b.binary);
+    const compareId = (a: BinarySizeRow, b: BinarySizeRow) =>
+      -window.buildbucket.compareBuildIds(a.id, b.id);
+    return this.sortUniqueItems(rows, compareBuilderName, compareId);
   }
 
   /**
    * Sort items by primaryCmp then by secondaryCmp. Remove consecutive items
    * which are equal by primaryCmp.
    */
-  _sortUniqueItems(items, primaryCmp, secondaryCmp) {
-    const sorted = items.slice().sort((a, b) => {
-      return primaryCmp(a, b) || secondaryCmp(a, b);
-    });
-    return sorted.filter((item, i) => {
-      return i == 0 || primaryCmp(sorted[i-1], item) != 0;
-    });
+  sortUniqueItems(
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    items: BinarySizeRow[],
+    primaryCmp: CompareFunction,
+    secondaryCmp: CompareFunction
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+  ) {
+    const sorted = items
+      .slice()
+      .sort((a, b) => primaryCmp(a, b) || secondaryCmp(a, b));
+    return sorted.filter(
+      (item, i) => i === 0 || primaryCmp(sorted[i - 1], item) !== 0
+    );
   }
 
   /**
    * Construct a description string for the given patchset numbers.
    */
-  _getStatusString(validPatchNums) {
+  getStatusString(validPatchNums: PatchSetNum[]): string {
     let patchStatus = '';
     if (validPatchNums) {
       if (validPatchNums.length === 1) {
         patchStatus = `Showing results from patch set ${validPatchNums[0]}. `;
       } else {
-        const begin = Math.min(...validPatchNums);
-        const end = Math.max(...validPatchNums);
+        const begin = Math.min(...(validPatchNums as number[]));
+        const end = Math.max(...(validPatchNums as number[]));
         patchStatus = `Showing results from patch sets ${begin}-${end}. `;
       }
     }
-    return patchStatus + 'Last updated at ' + new Date().toLocaleTimeString();
+    return `${patchStatus}Last updated at ${new Date().toLocaleTimeString()}`;
   }
 
   /**
@@ -574,24 +771,27 @@ class BinarySize extends Polymer.Element {
    * there may have been a succession of "trivial" changes before the current
    * patchset.
    *
-   * @param {Object} change A Gerrit ChangeInfo object.
-   * @param {number} patchNum Revision number of currently displayed patch.
-   * @return {Array<number>} Revision numbers for the displayed builds.
+   * @param change A Gerrit ChangeInfo object.
+   * @param patchNum Revision number of currently displayed patch.
+   * @return Revision numbers for the displayed builds.
    */
-  _computeValidPatchNums(change, patchNum) {
-    const validKinds = ['TRIVIAL_REBASE', 'NO_CHANGE', 'NO_CODE_CHANGE'];
-    const revisions = [];
-    for (const revision in change.revisions) {
-      if (!change.revisions.hasOwnProperty(revision)) { continue; }
-      revisions.push(change.revisions[revision]);
-    }
-    revisions.sort((a, b) => {
-      // Reverse sort.
-      return b._number - a._number;
-    });
+  computeValidPatchNums(
+    change: ChangeInfo,
+    patchNum: PatchSetNum
+  ): PatchSetNum[] {
+    const validKinds = [
+      RevisionKind.TRIVIAL_REBASE,
+      RevisionKind.NO_CHANGE,
+      RevisionKind.NO_CODE_CHANGE,
+    ];
+    const revisions = Object.values(change.revisions || []).sort(
+      (a, b) =>
+        // Reverse sort.
+        (b._number as number) - (a._number as number)
+    );
     const patchNums = [];
     for (let i = 0; i < revisions.length; i++) {
-      if (i == 0 && change.status === 'MERGED') {
+      if (i === 0 && change.status === ChangeStatus.MERGED) {
         // Skip past the most recent patch on submitted CLs because the last
         // patchset is always the autogenerated one, which may or may not
         // count as a trivial change depending on the submit strategy.
@@ -611,5 +811,3 @@ class BinarySize extends Polymer.Element {
     return patchNums;
   }
 }
-
-customElements.define(BinarySize.is, BinarySize);
