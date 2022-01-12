@@ -5,7 +5,7 @@
 The plugin queries tryjobs for the current patchset on Gerrit, and gets the
 `binary_sizes` property from each of them. It also queries the equivalent CI
 jobs for the same base revision, and gets the same property from them. It then
-displays the results in a table, with rows being the files (keys in
+displays the results in a table under the Checks tab, with rows being the files (keys in
 `binary_sizes` dict), and the columns being:
 
 Size before | Size after | Size delta (including %) | Budget info | File | Builder

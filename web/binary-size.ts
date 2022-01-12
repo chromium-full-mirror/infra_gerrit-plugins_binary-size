@@ -5,9 +5,7 @@
  * found in the LICENSE file.
  */
 
-import {css, html, LitElement, PropertyValues} from 'lit';
-import {customElement, property, state} from 'lit/decorators';
-import {installChecksResult, DATA_SYMBOL} from './checks-result';
+import {DATA_SYMBOL} from './checks-result';
 import './binary-size-table';
 import {humanByteSizeDelta} from './binary-size-table';
 import {PluginApi} from '@gerritcodereview/typescript-api/plugin';
@@ -15,7 +13,6 @@ import {
   ChangeInfo,
   ChangeStatus,
   PatchSetNum,
-  RevisionInfo,
   RevisionKind,
 } from '@gerritcodereview/typescript-api/rest-api';
 import {
@@ -123,226 +120,36 @@ declare global {
   }
 }
 
-const DEFAULT_UPDATE_INTERVAL_MS = 1000 * 15;
-const MAX_UPDATE_INTERVAL_MS = 1000 * 60 * 5;
-
-const BUILDBUCKET_HOST = 'cr-buildbucket.appspot.com';
-
-// This is used to prevent the plugin from registering on Checks multiple times.
-let checksRegistered = false;
-
-@customElement('binary-size')
-export class BinarySize extends LitElement {
-  static override styles = css`
-    :host {
-      border-top: 1px solid #ddd;
-      display: block;
-      margin: 1em 0;
-    }
-    .container {
-      align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-    }
-    .header {
-      color: var(--primary-text-color);
-      background-color: var(--table-header-background-color);
-      justify-content: space-between;
-      padding: var(--spacing-m) var(--spacing-l);
-      border-bottom: 1px solid var(--border-color);
-    }
-    .header .label {
-      font-family: var(--header-font-family);
-      font-size: var(--font-size-h3);
-      font-weight: var(--font-weight-h3);
-      line-height: var(--line-height-h3);
-      margin: 0 var(--spacing-l) 0 0;
-    }
-    .header .update {
-      color: var(--secondary-text-color);
-    }
-  `;
-
-  override render() {
-    if (!this.binarySizeInfo?.rows?.length) {
-      return;
-    }
-    return html`
-      <div class="header container">
-        <div class="container">
-          <h3 class="label">Binary size changes</h3>
-          <div class="update">${this.statusString}</div>
-        </div>
-      </div>
-      <section class="builds">
-        <binary-size-table
-          .binarySizeInfo=${this.binarySizeInfo}
-        ></binary-size-table>
-      </section>
-    `;
-  }
-
-  @property()
-  plugin!: PluginApi;
-
-  @property()
-  change!: ChangeInfo;
-
-  @property()
-  revision!: RevisionInfo;
-
-  @state()
-  binarySizeInfo: BinarySizeInfo | null = null;
-
-  @state()
-  statusString = '';
-
-  @state()
-  needsUpdate = false;
-
-  @property()
+export class ChecksFetcher {
   pluginConfig: BinarySizeConfig | null = null;
 
-  @state()
-  updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
+  private enabledCache: Map<string, BinarySizeConfig> = new Map();
 
-  @state()
-  updateTimeoutID: number | null = null;
+  constructor(public plugin: PluginApi, private buildbucketHost: string) {}
 
-  @state()
-  validPatchNums: PatchSetNum[] = [];
-
-  @state()
-  boundListener: () => void;
-
-  override update(changedProperties: PropertyValues) {
-    if (changedProperties.has('change') || changedProperties.has('revision')) {
-      this.validPatchNums = this.computeValidPatchNums(
-        this.change,
-        this.revision._number
-      );
-      this.refresh();
-    }
-    super.update(changedProperties);
-  }
-
-  constructor() {
-    super();
-    this.boundListener = () => this.handleVisibilityChange();
-  }
-
-  override connectedCallback() {
-    super.connectedCallback();
-    document.addEventListener('visibilitychange', this.boundListener);
-    if (!this.change) {
-      console.warn('element attached without change property set.');
-      return;
-    }
-    this.reload();
-  }
-
-  override disconnectedCallback() {
-    super.disconnectedCallback();
-    document.removeEventListener('visibilitychange', this.boundListener);
-    this.clearUpdateTimeout();
-  }
-
-  private clearUpdateTimeout() {
-    if (this.updateTimeoutID) {
-      window.clearTimeout(this.updateTimeoutID);
-      this.updateTimeoutID = null;
-    }
-  }
-
-  /**
-   * Reset the state of the element and fetch and display builds.
-   */
-  async reload() {
-    const pluginName = this.plugin.getPluginName();
-    const project = this.change.project;
-
-    this.pluginConfig = await this.plugin
-      .restApi()
-      .get(`/projects/${encodeURIComponent(project)}/${pluginName}~config`);
-    if (!this.pluginConfig) {
-      console.info('binary-size plugin not configured for this project.');
-      return;
-    }
-
+  async isEnabled(project: string): Promise<boolean> {
     if (!window.buildbucket) {
       console.error(
-        'The "binary-size" plugin requires the "buildbucket"' +
-          ' plugin for searching builds. Please activate both.'
+        'The "binary-size" plugin requires the "buildbucket" plugin for ' +
+        'searching builds. Please activate both.'
       );
-      return;
+      return false;
     }
 
-    const {CacheObject, CHECKS_OPT_CACHE_KEY} = window.buildbucket;
-    const optCache = new CacheObject(CHECKS_OPT_CACHE_KEY);
-    if (optCache.read().optedIn && !checksRegistered) {
-      checksRegistered = true;
-      this.plugin.checks().register({
-        fetch: changeData => this.fetchChecks(changeData),
-      });
-      this.plugin.hook('check-result-expanded').onAttached(installChecksResult);
-    }
-
-    await this.refresh();
-  }
-
-  private handleVisibilityChange() {
-    if (!document.hidden && this.needsUpdate) {
-      this.refresh();
-      this.needsUpdate = false;
-    }
-  }
-
-  private updateTimerFired() {
-    if (document.hidden) {
-      this.needsUpdate = true;
-      return;
-    }
-    this.refresh();
-  }
-
-  /**
-   * Fetch builds from Buildbucket, update the view with information about
-   * binary size, and update the timeout depending on success/failure.
-   */
-  private async refresh() {
-    if (!this.pluginConfig) {
-      return;
-    }
-
-    const [tryBuilds, ciBuilds] = await this.tryGetNewBinarySizeBuilds(
-      this.change,
-      this.validPatchNums
-    );
-    const newBinarySizeInfo = this.processBinarySizeInfo(
-      this.pluginConfig.builders,
-      tryBuilds,
-      ciBuilds
-    );
-
-    if (newBinarySizeInfo?.rows?.length) {
-      this.binarySizeInfo = newBinarySizeInfo;
-      this.statusString = this.getStatusString(this.validPatchNums);
-      this.updateIntervalMs = DEFAULT_UPDATE_INTERVAL_MS;
-      if (checksRegistered) {
-        this.plugin.checks().announceUpdate();
+    const path =
+      `/projects/${encodeURIComponent(project)}/` +
+      `${encodeURIComponent(this.plugin.getPluginName())}~config`;
+    if (!this.enabledCache.has(path)) {
+      let config = {} as BinarySizeConfig;
+      try {
+        config = await this.plugin.restApi().get(path);
+      } catch (e) {
+        console.log(`The binary-size plugin is not enabled on ${project}`);
       }
-    } else {
-      this.updateIntervalMs = Math.min(
-        MAX_UPDATE_INTERVAL_MS,
-        (1 + Math.random()) * this.updateIntervalMs * 2
-      );
+      this.enabledCache.set(path, config);
     }
-
-    this.clearUpdateTimeout();
-    this.updateTimeoutID = window.setTimeout(
-      this.updateTimerFired.bind(this),
-      this.updateIntervalMs
-    );
+    this.pluginConfig = this.enabledCache.get(path)!;
+    return Object.keys(this.pluginConfig).length > 0;
   }
 
   /**
@@ -352,9 +159,11 @@ export class BinarySize extends LitElement {
    *   https://gerrit.googlesource.com/gerrit/+/refs/heads/master/polygerrit-ui/app/api/checks.ts
    */
   async fetchChecks(changeData: ChangeData) {
-    const {changeNumber, patchsetNumber, changeInfo} = changeData;
+    const {changeNumber, patchsetNumber, repo, changeInfo} = changeData;
+    if (!(await this.isEnabled(repo))) {
+      return {responseCode: ResponseCode.OK};
+    }
 
-    // TODO(gavinmak): Clean up code and dedupe from refresh().
     const patchsets = this.computeValidPatchNums(
       changeInfo,
       patchsetNumber as PatchSetNum
@@ -423,7 +232,7 @@ export class BinarySize extends LitElement {
     }
     message += 'Expand to view more.';
 
-    const runId = `//${BUILDBUCKET_HOST}/binary-size-plugin`;
+    const runId = `//${this.buildbucketHost}/binary-size-plugin`;
     return {
       responseCode: ResponseCode.OK,
       runs: [
@@ -507,7 +316,7 @@ export class BinarySize extends LitElement {
     let ciBuilds = await this.getBuilds(
       ciBuilders,
       [],
-      this.revisionTags(tryBuildToBuilderPair)
+      this.revisionTags(tryBuildToBuilderPair, change)
     );
     ciBuilds = this.selectRelevantBuilds(ciBuilds);
 
@@ -556,12 +365,13 @@ export class BinarySize extends LitElement {
    * of the provided builds.
    */
   revisionTags(
-    tryBuildToBuilderPair: Map<BuildbucketBuild, BuilderPair>
+    tryBuildToBuilderPair: Map<BuildbucketBuild, BuilderPair>,
+    change: ChangeInfo,
   ): BuildbucketTag[] {
     const tags: Map<string, BuildbucketTag> = new Map();
     tryBuildToBuilderPair.forEach((builderPair, build) => {
       const host = builderPair.ciBuilderGitHost || this.pluginConfig!.gitHost;
-      const project = builderPair.ciBuilderRepo || this.change.project;
+      const project = builderPair.ciBuilderRepo || change.project;
       const revision = build.output.properties.got_revision;
       const value = `commit/gitiles/${host}/${project}/+/${revision}`;
       tags.set(value, {
@@ -586,7 +396,7 @@ export class BinarySize extends LitElement {
     ) {
       return [];
     }
-    const bb = new window.buildbucket.BuildbucketV2Client(BUILDBUCKET_HOST);
+    const bb = new window.buildbucket.BuildbucketV2Client(this.buildbucketHost);
     const fields = [
       'builder',
       'id',
@@ -796,23 +606,6 @@ export class BinarySize extends LitElement {
     return sorted.filter(
       (item, i) => i === 0 || primaryCmp(sorted[i - 1], item) !== 0
     );
-  }
-
-  /**
-   * Construct a description string for the given patchset numbers.
-   */
-  getStatusString(validPatchNums: PatchSetNum[]): string {
-    let patchStatus = '';
-    if (validPatchNums) {
-      if (validPatchNums.length === 1) {
-        patchStatus = `Showing results from patch set ${validPatchNums[0]}. `;
-      } else {
-        const begin = Math.min(...(validPatchNums as number[]));
-        const end = Math.max(...(validPatchNums as number[]));
-        patchStatus = `Showing results from patch sets ${begin}-${end}. `;
-      }
-    }
-    return `${patchStatus}Last updated at ${new Date().toLocaleTimeString()}`;
   }
 
   /**

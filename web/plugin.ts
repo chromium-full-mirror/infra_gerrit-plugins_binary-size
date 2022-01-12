@@ -6,8 +6,14 @@
  */
 
 import '@gerritcodereview/typescript-api/gerrit';
-import './binary-size';
+import {ChecksFetcher} from './binary-size';
+import {installChecksResult} from './checks-result';
 
 window.Gerrit.install(async plugin => {
-  plugin.registerCustomComponent('change-view-integration', 'binary-size');
+  const fetcher = new ChecksFetcher(plugin, 'cr-buildbucket.appspot.com');
+  console.warn('registerd twice!!!')
+  plugin.checks().register({
+    fetch: changeData => fetcher.fetchChecks(changeData),
+  });
+  plugin.hook('check-result-expanded').onAttached(installChecksResult);
 });

@@ -7,7 +7,7 @@
 
 import './test/test-setup';
 import {
-  BinarySize,
+  ChecksFetcher,
   BuildbucketBuild,
   BuildbucketBuilder,
   BinarySizeRow,
@@ -21,9 +21,10 @@ import {
   RevisionKind,
 } from '@gerritcodereview/typescript-api/rest-api';
 import {Category, ChangeData} from '@gerritcodereview/typescript-api/checks';
+import {PluginApi} from '@gerritcodereview/typescript-api/plugin';
 
 suite('binary-size basic tests', () => {
-  let element: BinarySize;
+  let fetcher: ChecksFetcher;
 
   function stubSearch(searchPromise: object) {
     class MockBuildbucketV2Client {
@@ -67,75 +68,19 @@ suite('binary-size basic tests', () => {
     return sinon.spy(MockBuildbucketV2Client.prototype, 'searchBuilds');
   }
 
-  function stubReload(element: BinarySize, stub: sinon.SinonStub) {
-    class fakeCache {
-      constructor() {
-        return;
-      }
-
-      read() {
-        return {optedIn: true};
-      }
-    }
-
-    Object.assign(window.buildbucket, {
-      CacheObject: fakeCache,
-      CHECKS_OPT_CACHE_KEY: 'foo',
-    });
-
-    Object.assign(element, {
-      plugin: {
-        getPluginName: () => 'binary-size',
-        restApi: () => {
-          return {
-            get: () =>
-              Promise.resolve({
-                builders: [],
-                _account_id: 123,
-              }),
-          };
-        },
-        checks: () => {
-          return {register: stub};
-        },
-        hook: () => {
-          return {onAttached: () => {}};
-        },
-      },
-    });
-  }
-
   setup(() => {
-    element = new BinarySize();
-    Object.assign(element, {
-      plugin: {
-        getPluginName() {
-          return 'binary-size';
-        },
-        restApi() {
-          return {
-            getLoggedIn: async () => true,
-          };
-        },
+    const plugin = {
+      getPluginName() {
+        return 'binary-size';
       },
-      change: {
-        project: 'project-foo',
-        _number: 1,
-        revisions: {
-          deadbeef: {
-            _number: 1,
-          },
-        },
+      restApi() {
+        return {
+          getLoggedIn: async () => true,
+        };
       },
-      pluginConfig: {
-        gerritHost: 'gerrit.example.com',
-        buckets: [],
-        builders: [],
-      },
-      revision: {
-        _number: 1,
-      },
-    });
+    };
+
+    fetcher = new ChecksFetcher(plugin as PluginApi, 'host');
   });
 
   teardown(() => {
@@ -148,7 +93,7 @@ suite('binary-size basic tests', () => {
       {project: 'project', bucket: 'some.bucket', builder: 'builder1'},
       {project: 'project', bucket: 'a.b.c', builder: 'builder2'},
     ];
-    assert.deepEqual(await element.getBuilds(builders, [], []), []);
+    assert.deepEqual(await fetcher.getBuilds(builders, [], []), []);
   });
 
   test('getBuilds', async () => {
@@ -168,7 +113,7 @@ suite('binary-size basic tests', () => {
       {project: 'project', bucket: 'a.b.c', builder: 'builder2'},
     ];
     assert.deepEqual(
-      await element.getBuilds(
+      await fetcher.getBuilds(
         builders,
         [],
         [{key: 'buildset', value: 'foo/bar'}]
@@ -184,7 +129,7 @@ suite('binary-size basic tests', () => {
       {output: {}},
       {},
     ] as BuildbucketBuild[];
-    assert.deepEqual(element.selectRelevantBuilds(builds), [builds[0]]);
+    assert.deepEqual(fetcher.selectRelevantBuilds(builds), [builds[0]]);
   });
 
   test('sortUniqueInfoRows sorts', () => {
@@ -192,7 +137,7 @@ suite('binary-size basic tests', () => {
       {builder: 'abc', binary: 'b.so', id: '2'},
       {builder: 'abc', binary: 'a.so', id: '1'},
     ] as BinarySizeRow[];
-    assert.deepEqual(element.sortUniqueInfoRows(rows), [rows[1], rows[0]]);
+    assert.deepEqual(fetcher.sortUniqueInfoRows(rows), [rows[1], rows[0]]);
   });
 
   test('sortUniqueInfoRows keeps only latest', () => {
@@ -202,11 +147,11 @@ suite('binary-size basic tests', () => {
       {builder: 'abc', binary: 'a.so', id: '1'},
     ] as BinarySizeRow[];
     // Remember: build IDs are monotonically decreasing.
-    assert.deepEqual(element.sortUniqueInfoRows(rows), [rows[2], rows[1]]);
+    assert.deepEqual(fetcher.sortUniqueInfoRows(rows), [rows[2], rows[1]]);
   });
 
   test('getUniqueTryAndCiBuilders', () => {
-    element.pluginConfig = {
+    fetcher.pluginConfig = {
       builders: [
         {
           tryBucket: 'luci.project.try',
@@ -223,7 +168,7 @@ suite('binary-size basic tests', () => {
         },
       ],
     } as BinarySizeConfig;
-    assert.deepEqual(element.getUniqueTryAndCiBuilders(), [
+    assert.deepEqual(fetcher.getUniqueTryAndCiBuilders(), [
       [
         {bucket: 'luci.project.try', builder: 'builder1'},
         {bucket: 'luci.project.try', builder: 'builder2'},
@@ -233,8 +178,8 @@ suite('binary-size basic tests', () => {
   });
 
   test('revisionTags', () => {
-    element.change = {project: 'src'} as ChangeInfo;
-    element.pluginConfig = {gitHost: 'host'} as BinarySizeConfig;
+    fetcher.pluginConfig = {gitHost: 'host'} as BinarySizeConfig;
+    const change = {project: 'src'} as ChangeInfo;
     const tryBuildToBuilderPair = new Map([
       [{output: {properties: {got_revision: 'beef'}}}, {ciBuilderRepo: ''}],
       [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: ''}],
@@ -242,7 +187,7 @@ suite('binary-size basic tests', () => {
       [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: 'src/other'}],
       [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderGitHost: 'other-host'}],
     ]) as Map<BuildbucketBuild, BuilderPair>;
-    assert.deepEqual(element.revisionTags(tryBuildToBuilderPair), [
+    assert.deepEqual(fetcher.revisionTags(tryBuildToBuilderPair, change), [
       {key: 'buildset', value: 'commit/gitiles/host/src/+/beef'},
       {key: 'buildset', value: 'commit/gitiles/host/src/+/a3ee'},
       {key: 'buildset', value: 'commit/gitiles/host/src/other/+/a3ee'},
@@ -274,7 +219,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo basic', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -334,7 +279,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo with no budgets', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -392,7 +337,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo with exceeded budget', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -452,7 +397,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo with creep budget', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -514,7 +459,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo with exceeded creep budget', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -576,7 +521,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo no match on bucket', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -625,7 +570,7 @@ suite('binary-size basic tests', () => {
 
   test('binarySizeInfo no match on binary', () => {
     assert.deepEqual(
-      element.processBinarySizeInfo(
+      fetcher.processBinarySizeInfo(
         BUILDERS,
         [
           {
@@ -669,7 +614,7 @@ suite('binary-size basic tests', () => {
   });
 
   test('binarySizeInfo multiple try builds', () => {
-    const result = element.processBinarySizeInfo(
+    const result = fetcher.processBinarySizeInfo(
       BUILDERS,
       [
         {
@@ -757,35 +702,6 @@ suite('binary-size basic tests', () => {
     assert.equal(result[1].ciSize, 2223);
   });
 
-  test('reload registers checks only once', async () => {
-    const stub = sinon.stub();
-    stubReload(element, stub);
-    // Wrap in try/catch since we're only testing checks registration.
-    try {
-      await element.reload();
-    } catch (e) {
-      // Continue regardless of error
-    }
-    sinon.assert.calledOnce(stub);
-
-    try {
-      await element.reload();
-    } catch (e) {
-      // Continue regardless of error
-    }
-    sinon.assert.calledOnce(stub);
-  });
-
-  test('exponential backoff', async () => {
-    assert.isNotOk(element.updateTimeoutID);
-    stubSearch(Promise.reject(new Error('nope')));
-    const timeoutMs = element.updateIntervalMs;
-    stubReload(element, sinon.stub());
-    await element.reload();
-    assert.isAbove(element.updateIntervalMs, 2 * timeoutMs);
-    assert.isOk(element.updateTimeoutID);
-  });
-
   test('valid patch numbers', () => {
     let change = {
       revisions: {
@@ -794,15 +710,15 @@ suite('binary-size basic tests', () => {
         rev3: {_number: 3, kind: RevisionKind.TRIVIAL_REBASE},
       },
     } as any; // eslint-disable-line  @typescript-eslint/no-explicit-any
-    assert.deepEqual(element.computeValidPatchNums(change, 3 as PatchSetNum), [
+    assert.deepEqual(fetcher.computeValidPatchNums(change, 3 as PatchSetNum), [
       3, 2, 1,
     ] as PatchSetNum[]);
-    assert.deepEqual(element.computeValidPatchNums(change, 2 as PatchSetNum), [
+    assert.deepEqual(fetcher.computeValidPatchNums(change, 2 as PatchSetNum), [
       2, 1,
     ] as PatchSetNum[]);
 
     change.status = ChangeStatus.MERGED;
-    assert.deepEqual(element.computeValidPatchNums(change, 3 as PatchSetNum), [
+    assert.deepEqual(fetcher.computeValidPatchNums(change, 3 as PatchSetNum), [
       2, 1,
     ] as PatchSetNum[]);
 
@@ -813,18 +729,29 @@ suite('binary-size basic tests', () => {
         rev3: {_number: 3, kind: RevisionKind.TRIVIAL_REBASE},
       },
     };
-    assert.deepEqual(element.computeValidPatchNums(change, 3 as PatchSetNum), [
+    assert.deepEqual(fetcher.computeValidPatchNums(change, 3 as PatchSetNum), [
       3, 2,
     ] as PatchSetNum[]);
   });
 
   test('fetchChecks creates results with messages and summaries', async () => {
+    sinon.stub(fetcher, 'isEnabled').returns(Promise.resolve(true));
+    fetcher.pluginConfig = {
+      builders: [
+        {
+          tryBucket: 'luci.project.try',
+          tryBuilder: 'builder1',
+          ciBucket: 'luci.project.ci',
+          ciBuilder: 'Builder 1',
+        },
+      ],
+    } as BinarySizeConfig;
     const changeData = {
       changeNumber: 1,
       patchsetNumber: 1,
       changeInfo: {},
     } as ChangeData;
-    const stub = sinon.stub(element, 'processBinarySizeInfo');
+    const stub = sinon.stub(fetcher, 'processBinarySizeInfo');
 
     // No size changes, no budgets exceeded.
     stub.returns({
@@ -834,7 +761,7 @@ suite('binary-size basic tests', () => {
         {binary: 'baz', budgetExceeded: false, trySize: 100, ciSize: 100},
       ],
     } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
-    let fetchRes = await element.fetchChecks(changeData);
+    let fetchRes = await fetcher.fetchChecks(changeData);
     let res = fetchRes.runs![0].results![0];
     assert.strictEqual(
       res.summary,
@@ -850,7 +777,7 @@ suite('binary-size basic tests', () => {
         {binary: 'baz', budgetExceeded: false, trySize: 123, ciSize: 100},
       ],
     } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
-    fetchRes = await element.fetchChecks(changeData);
+    fetchRes = await fetcher.fetchChecks(changeData);
     res = fetchRes.runs![0].results![0];
     assert.strictEqual(
       res.summary,
@@ -869,7 +796,7 @@ suite('binary-size basic tests', () => {
         {binary: 'baz', creepExceeded: true, trySize: 123, ciSize: 100},
       ],
     } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
-    fetchRes = await element.fetchChecks(changeData);
+    fetchRes = await fetcher.fetchChecks(changeData);
     res = fetchRes.runs![0].results![0];
     assert.strictEqual(
       res.summary,
@@ -883,20 +810,20 @@ suite('binary-size basic tests', () => {
 
   test('getCheckRunAttempt', () => {
     assert.deepEqual(
-      element.getCheckRunAttempt([
+      fetcher.getCheckRunAttempt([
         {builder: {builder: 'a'}},
       ] as BuildbucketBuild[]),
       1
     );
     assert.deepEqual(
-      element.getCheckRunAttempt([
+      fetcher.getCheckRunAttempt([
         {builder: {builder: 'a'}},
         {builder: {builder: 'b'}},
       ] as BuildbucketBuild[]),
       1
     );
     assert.deepEqual(
-      element.getCheckRunAttempt([
+      fetcher.getCheckRunAttempt([
         {builder: {builder: 'a'}},
         {builder: {builder: 'a'}},
         {builder: {builder: 'b'}},
@@ -904,7 +831,7 @@ suite('binary-size basic tests', () => {
       2
     );
     assert.deepEqual(
-      element.getCheckRunAttempt([
+      fetcher.getCheckRunAttempt([
         {builder: {builder: 'a'}},
         {builder: {builder: 'a'}},
         {builder: {builder: 'b'}},
@@ -922,14 +849,14 @@ suite('binary-size basic tests', () => {
       {budgetExceeded: false},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.INFO
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -943,14 +870,14 @@ suite('binary-size basic tests', () => {
       {budgetExceeded: false},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.WARNING
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}, {status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -963,14 +890,14 @@ suite('binary-size basic tests', () => {
       {creepExceeded: false},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.INFO
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -984,14 +911,14 @@ suite('binary-size basic tests', () => {
       {creepExceeded: true},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.WARNING
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}, {status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -1005,14 +932,14 @@ suite('binary-size basic tests', () => {
       {creepExceeded: false, budgetExceeded: false},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.INFO
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -1026,14 +953,14 @@ suite('binary-size basic tests', () => {
       {creepExceeded: true, budgetExceeded: false},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.WARNING
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}, {status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
@@ -1047,14 +974,14 @@ suite('binary-size basic tests', () => {
       {creepExceeded: false, budgetExceeded: true},
     ] as BinarySizeRow[];
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}] as BuildbucketBuild[],
         binarySizeRows
       ),
       Category.WARNING
     );
     assert.deepEqual(
-      element.getCheckResultCategory(
+      fetcher.getCheckResultCategory(
         [{status: 'SUCCESS'}, {status: 'FAILURE'}] as BuildbucketBuild[],
         binarySizeRows
       ),
