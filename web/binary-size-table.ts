@@ -19,6 +19,9 @@ export class BinarySizeTable extends LitElement {
   @property()
   binarySizeInfo: BinarySizeInfo;
 
+  @property()
+  showAllRows: boolean;
+
   static override styles = css`
     table {
       border-collapse: collapse;
@@ -49,10 +52,15 @@ export class BinarySizeTable extends LitElement {
     a:hover {
       text-decoration: underline;
     }
+    gr-button {
+      padding: 0.6em 0.4em;
+    }
   `;
 
   override render() {
-    const rows = this.binarySizeInfo?.rows?.map(
+    const rows = this.binarySizeInfo?.rows?.filter(
+      row => row.trySize !== row.ciSize || row.budgetExceeded || this.showAllRows
+    ).map(
       row => html` <tr>
         <td class="size" title="${row.ciSize} B">
           <a href="${row.ciUrl}" target="blank"
@@ -95,6 +103,9 @@ export class BinarySizeTable extends LitElement {
     );
 
     return html`
+      <gr-button @tap=${() => this.showAllRows = !this.showAllRows}>
+        Show ${this.showAllRows ? 'Less' : 'All'}
+      </gr-button>
       <table>
         <tr>
           <th>Size before</th>
@@ -121,6 +132,7 @@ export class BinarySizeTable extends LitElement {
   constructor(binarySizeInfo: BinarySizeInfo) {
     super();
     this.binarySizeInfo = binarySizeInfo;
+    this.showAllRows = false;
   }
 
   /**
