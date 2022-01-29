@@ -65,6 +65,7 @@ export declare interface BuilderPair {
   ciBuilder: string;
   ciBucket: string;
   ciBuilderRepo?: string;
+  ciBuilderGitHost?: string;
 }
 
 declare interface BuildbucketRequest {
@@ -509,7 +510,7 @@ export class BinarySize extends LitElement {
   ): BuildbucketTag[] {
     const tags: Map<string, BuildbucketTag> = new Map();
     tryBuildToBuilderPair.forEach((builderPair, build) => {
-      const host = this.pluginConfig!.gitHost;
+      const host = builderPair.ciBuilderGitHost || this.pluginConfig!.gitHost;
       const project = builderPair.ciBuilderRepo || this.change.project;
       const revision = build.output.properties.got_revision;
       const value = `commit/gitiles/${host}/${project}/+/${revision}`;

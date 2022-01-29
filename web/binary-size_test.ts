@@ -239,10 +239,14 @@ suite('binary-size basic tests', () => {
       [{output: {properties: {got_revision: 'beef'}}}, {ciBuilderRepo: ''}],
       [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: ''}],
       [{output: {properties: {got_revision: 'beef'}}}, {ciBuilderRepo: ''}],
+      [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: 'src/other'}],
+      [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderGitHost: 'other-host'}],
     ]) as Map<BuildbucketBuild, BuilderPair>;
     assert.deepEqual(element.revisionTags(tryBuildToBuilderPair), [
       {key: 'buildset', value: 'commit/gitiles/host/src/+/beef'},
       {key: 'buildset', value: 'commit/gitiles/host/src/+/a3ee'},
+      {key: 'buildset', value: 'commit/gitiles/host/src/other/+/a3ee'},
+      {key: 'buildset', value: 'commit/gitiles/other-host/src/+/a3ee'},
     ]);
   });
 
