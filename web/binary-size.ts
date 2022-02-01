@@ -9,6 +9,7 @@ import {css, html, LitElement, PropertyValues} from 'lit';
 import {customElement, property, state} from 'lit/decorators';
 import {installChecksResult, DATA_SYMBOL} from './checks-result';
 import './binary-size-table';
+import {humanByteSizeDelta} from './binary-size-table';
 import {PluginApi} from '@gerritcodereview/typescript-api/plugin';
 import {
   ChangeInfo,
@@ -369,9 +370,58 @@ export class BinarySize extends LitElement {
     );
 
     // If there is no binary size info yet, return no runs or results.
-    if (!binarySizeInfo?.rows?.length) {
+    const numRows = binarySizeInfo?.rows?.length || 0;
+    if (numRows === 0) {
       return {responseCode: ResponseCode.OK};
     }
+
+    // Build summary and message based off budgets and deltas.
+    //
+    //   Passing example:
+    //     Summary: All 23 files within budgets. 1 of 23 sizes changed.
+    //     Message: Sizes changed: foo (+34 B). Expand to view more.
+    //
+    //   Failing example:
+    //     Summary: 2 of 23 budgets exceeded. 3 of 23 sizes changed.
+    //     Message: Exceeded budgets: foo (+34 B), bar (+8.00 KiB). Expand to view more.
+    const exceededRows = [];
+    const changedRows = [];
+    for (const row of binarySizeInfo.rows) {
+      if (row.budgetExceeded || row.creepExceeded) {
+        exceededRows.push(row);
+      }
+      if (row.trySize !== row.ciSize) {
+        changedRows.push(row);
+      }
+    }
+
+    let summary = '';
+    let message = '';
+    let addedBudgetMessage = false;
+
+    const createRowsDesc = (rows: BinarySizeRow[]) =>
+      rows
+        .map(r => `${r.binary} (${humanByteSizeDelta(r.ciSize, r.trySize)})`)
+        .join(', ');
+
+    if (exceededRows.length > 0) {
+      summary += `${exceededRows.length} of ${numRows} budgets exceeded. `;
+      message += `Exceeded budgets: ${createRowsDesc(exceededRows)}. `;
+      addedBudgetMessage = true;
+    } else {
+      summary += `All ${numRows} files within budgets. `;
+    }
+    if (changedRows.length > 0) {
+      summary += `${changedRows.length} of ${numRows} sizes changed.`;
+
+      // To prevent cluttering the row, only add if nothing was added before.
+      if (!addedBudgetMessage) {
+        message += `Sizes changed: ${createRowsDesc(changedRows)}. `;
+      }
+    } else {
+      summary += 'No sizes changed.';
+    }
+    message += 'Expand to view more.';
 
     const runId = `//${BUILDBUCKET_HOST}/binary-size-plugin`;
     return {
@@ -393,8 +443,8 @@ export class BinarySize extends LitElement {
             {
               externalId: `${runId}/result`,
               category: binarySizeInfo.checkResultCategory,
-              summary: 'Binary Size Changes',
-              message: 'Expand to view the changes in binary sizes.',
+              summary,
+              message,
             },
           ],
           [DATA_SYMBOL]: {binarySizeInfo},
