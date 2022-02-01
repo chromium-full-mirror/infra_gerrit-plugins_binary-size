@@ -20,7 +20,7 @@ import {
   PatchSetNum,
   RevisionKind,
 } from '@gerritcodereview/typescript-api/rest-api';
-import {Category} from '@gerritcodereview/typescript-api/checks';
+import {Category, ChangeData} from '@gerritcodereview/typescript-api/checks';
 
 suite('binary-size basic tests', () => {
   let element: BinarySize;
@@ -812,6 +812,69 @@ suite('binary-size basic tests', () => {
     assert.deepEqual(element.computeValidPatchNums(change, 3 as PatchSetNum), [
       3, 2,
     ] as PatchSetNum[]);
+  });
+
+  test('fetchChecks creates results with messages and summaries', async () => {
+    const changeData = {
+      changeNumber: 1,
+      patchsetNumber: 1,
+      changeInfo: {},
+    } as ChangeData;
+    const stub = sinon.stub(element, 'processBinarySizeInfo');
+
+    // No size changes, no budgets exceeded.
+    stub.returns({
+      rows: [
+        {binary: 'foo', budgetExceeded: false, trySize: 100, ciSize: 100},
+        {binary: 'bar', budgetExceeded: false, trySize: 100, ciSize: 100},
+        {binary: 'baz', budgetExceeded: false, trySize: 100, ciSize: 100},
+      ],
+    } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
+    let fetchRes = await element.fetchChecks(changeData);
+    let res = fetchRes.runs![0].results![0];
+    assert.strictEqual(
+      res.summary,
+      'All 3 files within budgets. No sizes changed.'
+    );
+    assert.strictEqual(res.message, 'Expand to view more.');
+
+    // 2 size changes, no budgets exceeded.
+    stub.returns({
+      rows: [
+        {binary: 'foo', budgetExceeded: false, trySize: 100, ciSize: 100},
+        {binary: 'bar', budgetExceeded: false, trySize: 123, ciSize: 100},
+        {binary: 'baz', budgetExceeded: false, trySize: 123, ciSize: 100},
+      ],
+    } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
+    fetchRes = await element.fetchChecks(changeData);
+    res = fetchRes.runs![0].results![0];
+    assert.strictEqual(
+      res.summary,
+      'All 3 files within budgets. 2 of 3 sizes changed.'
+    );
+    assert.strictEqual(
+      res.message,
+      'Sizes changed: bar (+23 B), baz (+23 B). Expand to view more.'
+    );
+
+    // 3 size changes, 2 budgets exceeded.
+    stub.returns({
+      rows: [
+        {binary: 'foo', budgetExceeded: false, trySize: 123, ciSize: 100},
+        {binary: 'bar', budgetExceeded: true, trySize: 123, ciSize: 100},
+        {binary: 'baz', creepExceeded: true, trySize: 123, ciSize: 100},
+      ],
+    } as any); // eslint-disable-line  @typescript-eslint/no-explicit-any
+    fetchRes = await element.fetchChecks(changeData);
+    res = fetchRes.runs![0].results![0];
+    assert.strictEqual(
+      res.summary,
+      '2 of 3 budgets exceeded. 3 of 3 sizes changed.'
+    );
+    assert.strictEqual(
+      res.message,
+      'Exceeded budgets: bar (+23 B), baz (+23 B). Expand to view more.'
+    );
   });
 
   test('getCheckRunAttempt', () => {
