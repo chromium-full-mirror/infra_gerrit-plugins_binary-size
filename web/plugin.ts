@@ -11,7 +11,6 @@ import {installChecksResult} from './checks-result';
 
 window.Gerrit.install(async plugin => {
   const fetcher = new ChecksFetcher(plugin, 'cr-buildbucket.appspot.com');
-  console.warn('registerd twice!!!')
   plugin.checks().register({
     fetch: changeData => fetcher.fetchChecks(changeData),
   });
