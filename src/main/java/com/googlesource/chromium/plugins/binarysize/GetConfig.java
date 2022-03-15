@@ -4,6 +4,7 @@
 
 package com.googlesource.chromium.plugins.binarysize;
 
+import com.google.common.flogger.FluentLogger;
 import com.google.gerrit.extensions.annotations.PluginName;
 import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestReadView;
@@ -17,12 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.eclipse.jgit.lib.Config;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Singleton
 class GetConfig implements RestReadView<ProjectResource> {
-  private static final Logger LOG = LoggerFactory.getLogger(GetConfig.class);
+  private static final FluentLogger logger = FluentLogger.forEnclosingClass();
   private final PluginConfigFactory config;
   private final String pluginName;
 
@@ -34,9 +33,9 @@ class GetConfig implements RestReadView<ProjectResource> {
 
   @Override
   public Response<BinarySizeConfig> apply(ProjectResource project) throws NoSuchProjectException {
-    LOG.info("Getting config for {}...", project.getName());
+    logger.atInfo().log("Getting config for %s...", project.getName());
     Config cfg = config.getProjectPluginConfigWithInheritance(project.getNameKey(), pluginName);
-    LOG.info("Found sections: {}", cfg.getSections());
+    logger.atInfo().log("Found sections: %s", cfg.getSections());
 
     BinarySizeConfig result = new BinarySizeConfig();
     result.gitHost = cfg.getString("host", null, "git");
@@ -45,36 +44,32 @@ class GetConfig implements RestReadView<ProjectResource> {
     Set<String> builderSections = cfg.getSubsections("builder");
     for (String tryBuilder : builderSections) {
       String ciBuilder = cfg.getString("builder", tryBuilder, "base");
-      LOG.info("Found builder '{}' with base '{}'", tryBuilder, ciBuilder);
+      logger.atInfo().log("Found builder '%s' with base '%s'", tryBuilder, ciBuilder);
       String ciBuilderRepo = cfg.getString("builder", tryBuilder, "baseRepo");
       String ciBuilderGitHost = cfg.getString("builder", tryBuilder, "baseGitHost");
       BuilderPair pair = new BuilderPair();
       if (ciBuilderRepo != null) {
-        LOG.info("on baseRepo '{}'", ciBuilderRepo);
+        logger.atInfo().log("on baseRepo '%s'", ciBuilderRepo);
         pair.ciBuilderRepo = ciBuilderRepo;
       }
       if (ciBuilderGitHost != null) {
-        LOG.info("on baseGitHost '{}'", ciBuilderGitHost);
+        logger.atInfo().log("on baseGitHost '%s'", ciBuilderGitHost);
         pair.ciBuilderGitHost = ciBuilderGitHost;
       }
       String[] tryParts = tryBuilder.split("/", 2);
       if (tryParts.length != 2) {
-        LOG.info("Invalid try builder config for "
-                + project.getName()
-                + ". "
-                + "Expected format is bucket/builder, got: "
-                + tryBuilder);
+        logger.atInfo().log(
+            "Invalid try builder config for %s. Expected format is bucket/builder, got: %s",
+            project.getName(), tryBuilder);
         return Response.withStatusCode(409, new BinarySizeConfig());
       }
       pair.tryBucket = tryParts[0];
       pair.tryBuilder = tryParts[1];
       String[] ciParts = ciBuilder.split("/", 2);
       if (ciParts.length != 2) {
-        LOG.info("Invalid CI builder config for "
-                + project.getName()
-                + ". "
-                + "Expected format is bucket/builder, got: "
-                + ciBuilder);
+        logger.atInfo().log(
+            "Invalid CI builder config for %s. Expected format is bucket/builder, got: %s",
+            project.getName(), ciBuilder);
         return Response.withStatusCode(409, new BinarySizeConfig());
       }
       pair.ciBucket = ciParts[0];
