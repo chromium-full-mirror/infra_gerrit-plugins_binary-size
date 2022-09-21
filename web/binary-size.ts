@@ -12,6 +12,7 @@ import {PluginApi} from '@gerritcodereview/typescript-api/plugin';
 import {
   ChangeInfo,
   ChangeStatus,
+  NumericChangeId,
   PatchSetNum,
   RevisionKind,
 } from '@gerritcodereview/typescript-api/rest-api';
@@ -131,7 +132,7 @@ export class ChecksFetcher {
     if (!window.buildbucket) {
       console.error(
         'The "binary-size" plugin requires the "buildbucket" plugin for ' +
-        'searching builds. Please activate both.'
+          'searching builds. Please activate both.'
       );
       return false;
     }
@@ -144,7 +145,7 @@ export class ChecksFetcher {
       try {
         config = await this.plugin.restApi().get(path);
       } catch (e) {
-        console.log(`The binary-size plugin is not enabled on ${project}`);
+        console.warn(`The binary-size plugin is not enabled on ${project}`);
       }
       this.enabledCache.set(path, config);
     }
@@ -300,6 +301,7 @@ export class ChecksFetcher {
     const [tryBuilders, ciBuilders] = this.getUniqueTryAndCiBuilders();
 
     let tryBuilds = await this.getBuilds(
+      change._number,
       tryBuilders,
       this.gerritChanges(change, patchsets),
       []
@@ -314,6 +316,7 @@ export class ChecksFetcher {
       });
     });
     let ciBuilds = await this.getBuilds(
+      change._number,
       ciBuilders,
       [],
       this.revisionTags(tryBuildToBuilderPair, change)
@@ -366,7 +369,7 @@ export class ChecksFetcher {
    */
   revisionTags(
     tryBuildToBuilderPair: Map<BuildbucketBuild, BuilderPair>,
-    change: ChangeInfo,
+    change: ChangeInfo
   ): BuildbucketTag[] {
     const tags: Map<string, BuildbucketTag> = new Map();
     tryBuildToBuilderPair.forEach((builderPair, build) => {
@@ -386,6 +389,7 @@ export class ChecksFetcher {
    * Get builds that match any of the builders and any of the tags.
    */
   async getBuilds(
+    changeNumber: NumericChangeId,
     builders: BuildbucketBuilder[],
     gerritChanges: object[],
     tags: BuildbucketTag[]
@@ -396,7 +400,10 @@ export class ChecksFetcher {
     ) {
       return [];
     }
-    const bb = new window.buildbucket.BuildbucketV2Client(this.buildbucketHost);
+    const bb = new window.buildbucket.BuildbucketV2Client(
+      this.buildbucketHost,
+      changeNumber
+    );
     const fields = [
       'builder',
       'id',

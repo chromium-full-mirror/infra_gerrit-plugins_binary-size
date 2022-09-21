@@ -17,6 +17,7 @@ import {
 import {
   ChangeInfo,
   ChangeStatus,
+  NumericChangeId,
   PatchSetNum,
   RevisionKind,
 } from '@gerritcodereview/typescript-api/rest-api';
@@ -93,7 +94,10 @@ suite('binary-size basic tests', () => {
       {project: 'project', bucket: 'some.bucket', builder: 'builder1'},
       {project: 'project', bucket: 'a.b.c', builder: 'builder2'},
     ];
-    assert.deepEqual(await fetcher.getBuilds(builders, [], []), []);
+    assert.deepEqual(
+      await fetcher.getBuilds(1 as NumericChangeId, builders, [], []),
+      []
+    );
   });
 
   test('getBuilds', async () => {
@@ -114,6 +118,7 @@ suite('binary-size basic tests', () => {
     ];
     assert.deepEqual(
       await fetcher.getBuilds(
+        1 as NumericChangeId,
         builders,
         [],
         [{key: 'buildset', value: 'foo/bar'}]
@@ -184,8 +189,14 @@ suite('binary-size basic tests', () => {
       [{output: {properties: {got_revision: 'beef'}}}, {ciBuilderRepo: ''}],
       [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: ''}],
       [{output: {properties: {got_revision: 'beef'}}}, {ciBuilderRepo: ''}],
-      [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderRepo: 'src/other'}],
-      [{output: {properties: {got_revision: 'a3ee'}}}, {ciBuilderGitHost: 'other-host'}],
+      [
+        {output: {properties: {got_revision: 'a3ee'}}},
+        {ciBuilderRepo: 'src/other'},
+      ],
+      [
+        {output: {properties: {got_revision: 'a3ee'}}},
+        {ciBuilderGitHost: 'other-host'},
+      ],
     ]) as Map<BuildbucketBuild, BuilderPair>;
     assert.deepEqual(fetcher.revisionTags(tryBuildToBuilderPair, change), [
       {key: 'buildset', value: 'commit/gitiles/host/src/+/beef'},
