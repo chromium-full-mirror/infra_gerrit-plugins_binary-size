@@ -532,8 +532,13 @@ export class ChecksFetcher {
           const ciSizeInfoDict = ciBuild.output.properties.binary_sizes;
 
           for (const item in trySizeInfoDict) {
-            if (!Object.prototype.hasOwnProperty.call(ciSizeInfoDict, item)) {
-              continue;
+            let ciSize = 0;
+            let creepExceeded = false;
+            if (Object.prototype.hasOwnProperty.call(ciSizeInfoDict, item)) {
+              ciSize = ciSizeInfoDict[item];
+              creepExceeded =
+                trySizeInfoDict[item] - ciSize >
+                trySizeInfoDict[item + '.creepBudget'];
             }
             if (trySizeInfoDict[item + '.budget']) {
               showBudgets = true;
@@ -556,15 +561,13 @@ export class ChecksFetcher {
                 binary: item,
                 trySize: trySizeInfoDict[item],
                 tryUrl: tryBuild.url,
-                ciSize: ciSizeInfoDict[item],
+                ciSize: ciSize,
                 ciUrl: ciBuild.url,
                 tryBudget: trySizeInfoDict[item + '.budget'],
                 budgetExceeded:
                   trySizeInfoDict[item] > trySizeInfoDict[item + '.budget'],
                 tryCreepBudget: trySizeInfoDict[item + '.creepBudget'],
-                creepExceeded:
-                  trySizeInfoDict[item] - ciSizeInfoDict[item] >
-                  trySizeInfoDict[item + '.creepBudget'],
+                creepExceeded: creepExceeded,
                 ownerUrl: trySizeInfoDict[item + '.owner'],
               });
             }
