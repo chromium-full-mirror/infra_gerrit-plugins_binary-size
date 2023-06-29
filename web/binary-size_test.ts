@@ -596,6 +596,7 @@ suite('binary-size basic tests', () => {
                   a: 1337,
                   'a.owner': 'owner',
                   'a.budget': 1,
+                  'a.creepBudget': 1,
                 },
               },
             },
@@ -620,7 +621,22 @@ suite('binary-size basic tests', () => {
           },
         ] as BuildbucketBuild[]
       ).rows,
-      []
+      [
+        {
+          id: '7',
+          builder: 'builder1',
+          binary: 'a',
+          trySize: 1337,
+          tryUrl: 'http://example.org/builder1/7',
+          ciSize: 0,
+          ciUrl: 'http://example.org/Builder%201/8',
+          tryBudget: 1,
+          budgetExceeded: true,
+          tryCreepBudget: 1,
+          creepExceeded: false,
+          ownerUrl: 'owner',
+        },
+      ]
     );
   });
 
