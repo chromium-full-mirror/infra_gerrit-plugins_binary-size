@@ -11,7 +11,7 @@ export const DATA_SYMBOL = Symbol('chromeBinarySizeData');
 
 // eslint-disable-next-line  @typescript-eslint/no-explicit-any
 export async function installChecksResult(element: any) {
-  if (!element?.run) return;
+  if (!element?.result) return;
 
   // Remove message div with raw message string.
   const {host} = element.getRootNode();
@@ -21,6 +21,6 @@ export async function installChecksResult(element: any) {
   }
 
   element.appendChild(
-    new BinarySizeTable(element.run[DATA_SYMBOL].binarySizeInfo)
+    new BinarySizeTable(element.result[DATA_SYMBOL].binarySizeInfo)
   );
 }

@@ -19,7 +19,7 @@ import {
 import {
   Category,
   ChangeData,
-  CheckRun,
+  CheckResult,
   ResponseCode,
   RunStatus,
 } from '@gerritcodereview/typescript-api/checks';
@@ -255,10 +255,10 @@ export class ChecksFetcher {
               category: binarySizeInfo.checkResultCategory,
               summary,
               message,
-            },
+              [DATA_SYMBOL]: {binarySizeInfo},
+            } as CheckResult,
           ],
-          [DATA_SYMBOL]: {binarySizeInfo},
-        } as CheckRun,
+        }
       ],
     };
   }
