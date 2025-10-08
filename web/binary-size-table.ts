@@ -6,7 +6,7 @@
  */
 
 import {css, html, LitElement} from 'lit';
-import {customElement, property} from 'lit/decorators';
+import {customElement, property} from 'lit/decorators.js';
 import {BinarySizeInfo} from './binary-size';
 
 const MINUS_SIGN = '\u2212';

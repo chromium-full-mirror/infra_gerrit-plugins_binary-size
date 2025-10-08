@@ -5,7 +5,7 @@
 .PHONY: test
 
 test:
-	bazel test --test_output=all //plugins/binary-size/web:karma_test
+	bazel test --test_output=all //plugins/binary-size/web:web_test_runner
 
 lint_test:
 	bazel test //plugins/binary-size/web:lint_test

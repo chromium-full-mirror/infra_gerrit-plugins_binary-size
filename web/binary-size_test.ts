@@ -6,6 +6,7 @@
  */
 
 import {assert} from '@open-wc/testing';
+import './test-setup';
 import {
   ChecksFetcher,
   BuildbucketBuild,
