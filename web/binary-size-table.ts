@@ -103,7 +103,7 @@ export class BinarySizeTable extends LitElement {
       );
 
     return html`
-      <gr-button @tap=${() => (this.showAllRows = !this.showAllRows)}>
+      <gr-button @click=${() => (this.showAllRows = !this.showAllRows)}>
         Show ${this.showAllRows ? 'Less' : 'All'}
       </gr-button>
       <table>
